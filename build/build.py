@@ -105,6 +105,8 @@ def site_hash():
     for f in files:
         fp=os.path.join(ROOT,f)
         if os.path.exists(fp): h.update(f.encode()); h.update(open(fp,'rb').read())
+    sp=os.path.join(ROOT,'sw.js')
+    if os.path.exists(sp): h.update(b'sw.js'); h.update(re.sub(r"const VERSION='[^']*';","",open(sp,encoding='utf-8').read()).encode())
     for d in ['icons','media']:
         for dp,_,fs in sorted(os.walk(os.path.join(ROOT,d))):
             for f in sorted(fs): fp=os.path.join(dp,f); h.update(os.path.relpath(fp,ROOT).encode()); h.update(open(fp,'rb').read())

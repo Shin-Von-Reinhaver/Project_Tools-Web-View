@@ -3,13 +3,18 @@
 Format: tanggal (WIB) · ringkasan. Versi di kaki beranda = judul `## YYYY-MM-DD` teratas. Versi cache PWA otomatis berubah setiap `python3 build/build.py` (hash isi situs).
 
 ## 2026-11-29
+### Diperbaiki
+- **Alat (mis. PDF Tools) hanya menampilkan ikon halaman rusak di penampil.** Hosting Cloudflare Workers mengalihkan `/tools/x.html` ke `/tools/x`; service worker meneruskan respons hasil pengalihan itu ke navigasi iframe, yang ditolak browser. `sw.js` kini membuat ulang respons tanpa tanda pengalihan (juga untuk pra-cache dan cache offline). Tes lokal tidak menangkapnya karena server uji tidak mengalihkan; `tests/pwa_update.py` kini meniru pengalihan itu dan memeriksa iframe.
+- Versi cache PWA kini ikut berubah saat logika `sw.js` berubah (sebelumnya hanya saat halaman/aset berubah).
+### Dirapikan
+- Dokumentasi digabung: `README.md` singkat (paket Termux, API), `CONTRIBUTING.md` memuat build, tes, CI, dan uji manual. `bot/README.md`, `build/README.md`, `docs/CI.md`, `docs/TESTING.md`, dan template PR dihapus.
 ### Ditambah
 - `LICENSE` (MIT untuk kode), `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, `CONTRIBUTING.md`.
 - Indikator versi di kaki beranda (tautan ke changelog; tooltip menampilkan versi cache).
 - `build.py --check` kini membangun ulang di salinan sementara dan membandingkan semua hasil (`index.html`, `sw.js`, `tools/*.html`) dengan isi repo.
 
-- GitHub Actions (siap pasang di `docs/ci.yml`; token yang dipakai tidak punya scope `workflow` sehingga belum bisa ditaruh di `.github/workflows/` — lihat `docs/CI.md`): `build-consistency`, `bot-tests` (Node 20/22), `ui-tests` (Chromium wajib; Firefox/WebKit informatif) dan `ci-gate` untuk branch protection; template PR. Lihat `docs/CI.md`.
-- Tes baru: `tests/pwa_update.py`, `tests/panel_e2e.py`, `tests/a11y.py`, `tests/bot_server.js` (bot tanpa WhatsApp); `docs/TESTING.md` berisi daftar uji manual.
+- GitHub Actions (siap pasang di `docs/ci.yml`; token yang dipakai tidak punya scope `workflow` sehingga belum bisa ditaruh di `.github/workflows/` — lihat `CONTRIBUTING.md`): `build-consistency`, `bot-tests` (Node 20/22), `ui-tests` (Chromium wajib; Firefox/WebKit informatif) dan `ci-gate` untuk branch protection.
+- Tes baru: `tests/pwa_update.py`, `tests/panel_e2e.py`, `tests/a11y.py`, `tests/bot_server.js` (bot tanpa WhatsApp); daftar uji manual ada di `CONTRIBUTING.md`.
 
 ### Diperbaiki
 - **Pembaruan PWA tertahan cache HTTP hosting.** Dengan `Cache-Control: max-age=600` (seperti GitHub Pages), service worker baru terpasang dan cache lama dihapus, tetapi isinya tetap versi lama karena pra-cache dan `fetch` HTML memakai cache HTTP browser. `sw.js` kini memakai `cache:'reload'` saat pra-cache dan `no-cache` untuk HTML (reproduksi + tes di `tests/pwa_update.py`).

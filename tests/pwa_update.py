@@ -12,7 +12,17 @@ def check(name, ok, info=''):
     if not ok: fails.append(name)
 
 class Pages(http.server.SimpleHTTPRequestHandler):
+    """Meniru Cloudflare Workers: /tools/x.html dialihkan (307) ke /tools/x, dan /tools/x menyajikan x.html."""
     def log_message(self, *a): pass
+    def do_GET(self):
+        path, _, q = self.path.partition('?')
+        if path.endswith('.html'):
+            to = '/' if path == '/index.html' else path[:-5]
+            self.send_response(307); self.send_header('Location', to + ('?' + q if q else '')); self.end_headers(); return
+        super().do_GET()
+    def translate_path(self, path):
+        p = super().translate_path(path)
+        return p + '.html' if not os.path.splitext(p)[1] and not os.path.exists(p) and os.path.exists(p + '.html') else p
     def end_headers(self):
         if not self.path.endswith('sw.js'): self.send_header('Cache-Control', 'public, max-age=600')
         else: self.send_header('Cache-Control', 'no-cache')
@@ -33,6 +43,11 @@ def main():
         keys = pg.evaluate("caches.keys()"); check(f'[{bname}] service worker aktif dan cache {v1} terisi', keys == [v1], keys)
         n = pg.evaluate("caches.open(%r).then(c=>c.keys()).then(k=>k.length)" % v1); check(f'[{bname}] semua berkas inti ter-cache (>=15)', n >= 15, n)
         img1 = pg.evaluate("fetch('/media/images/images.jpeg').then(r=>r.arrayBuffer()).then(b=>b.byteLength)")
+        pg.goto(B + '#utility-tools'); pg.wait_for_timeout(3000)  # penampil membuka alat di iframe
+        fr = next((f for f in pg.frames if 'utility-tools' in f.url), None)
+        try: ok = bool(fr and fr.evaluate("document.querySelectorAll('.tc').length>0"))
+        except Exception: ok = False
+        check(f'[{bname}] alat tampil di iframe walau hosting mengalihkan .html (bukan ikon halaman rusak)', ok, fr.url if fr else 'frame tidak ada')
         pg.goto(B + 'tools/utility-tools.html'); pg.wait_for_selector('.tc'); t1 = pg.title()
         # --- rilis versi baru: ubah halaman, gambar, dan VERSION
         up = os.path.join(site, 'tools', 'utility-tools.html'); h = open(up, encoding='utf-8').read(); open(up, 'w', encoding='utf-8').write(h.replace('</head>', '<meta name="rilis" content="2"></head>', 1))
