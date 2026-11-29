@@ -275,7 +275,7 @@ def t_panel():
                 ctx.close()
             else: print('SKIP mixed-content: tidak ada IP LAN non-loopback di mesin ini')
             ctx, pg = page(); pg.goto(f'https://localhost:{https_port}/index.html#bot=http://localhost:{bport}&key={KEY}'); pg.wait_for_timeout(3000)
-            reached = '66' in pg.inner_text('#botSec') or pg.locator('#creatorBadge').count() > 0
+            n_cmd = http_json(base + '/api/status')[1].get('commands'); reached = str(n_cmd) in pg.inner_text('#botSec') or pg.locator('#creatorBadge').count() > 0   # jumlah perintah dibaca dari bot, bukan angka tetap
             print('INFO  HTTPS -> http://localhost pada', bname, ':', 'tersambung (localhost dianggap tepercaya)' if reached else 'diblokir browser'); 
             if bname == 'chromium': check('HTTPS -> http://localhost tersambung di Chromium', reached and not pg.errs, pg.errs)
             ctx.close()

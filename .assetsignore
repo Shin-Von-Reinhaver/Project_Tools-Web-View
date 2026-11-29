@@ -1,0 +1,8 @@
+bot
+build
+node_modules
+worker.mjs
+wrangler.jsonc
+.assetsignore
+.gitignore
+.wrangler

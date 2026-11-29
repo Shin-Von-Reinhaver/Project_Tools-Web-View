@@ -3,6 +3,9 @@
 Format: tanggal (WIB) · ringkasan. Versi di kaki beranda = judul `## YYYY-MM-DD` teratas. Versi cache PWA otomatis berubah setiap `python3 build/build.py` (hash isi situs dan logika `sw.js`). Entri lama menyebut jalur/berkas sebelum penggabungan.
 
 ## 2026-11-29
+### Ditambah
+- **API situs** (`worker.mjs`, Cloudflare Workers; `wrangler.jsonc` + `.assetsignore`): `GET /api` (daftar endpoint), `POST /api/upload` (unggah ke Catbox, `?temp=1h|12h|24h|72h` lewat Litterbox, maks. 25 MB), `GET /api/short?url=` (is.gd), `GET /api/kurs?base=USD[&to=IDR&amount=1]`. Hanya `/api/*` yang menjalankan Worker (`run_worker_first`), halaman statis tetap disajikan langsung. `bot/`, `build/`, dan berkas Worker tidak ikut dipublikasikan sebagai aset. Opsional: rahasia `API_KEY` di Cloudflare membuat upload meminta `Authorization: Bearer`.
+- **Bot memakai API situs tanpa koneksi/pairing ke web**: `WEB_API` (bawaan alamat situs ini) dan `WEB_API_KEY` opsional. Perintah baru `.tourl [24h]` (alias `.upload`, `.catbox`) dan `.pendek` (alias `.short`); `.kurs` memakai API situs lebih dulu, lalu langsung ke penyedia kurs, lalu perkiraan offline. Tes bot: 44 (termasuk Worker, dengan `fetch` ditiru).
 ### Diperbaiki
 - **Alat (mis. PDF Tools) hanya menampilkan ikon halaman rusak di penampil.** Hosting Cloudflare Workers mengalihkan `/tools/x.html` ke `/tools/x`; service worker meneruskan respons hasil pengalihan itu ke navigasi iframe, yang ditolak browser. `sw.js` kini membuat ulang respons tanpa tanda pengalihan (juga untuk pra-cache dan cache offline). Tes lokal tidak menangkapnya karena server uji tidak mengalihkan; `tests/pwa_update.py` kini meniru pengalihan itu dan memeriksa iframe.
 - Versi cache PWA kini ikut berubah saat logika `sw.js` berubah (sebelumnya hanya saat halaman/aset berubah).

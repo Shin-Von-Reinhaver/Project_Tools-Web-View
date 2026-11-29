@@ -1,0 +1,13 @@
+{
+  // Situs statis + API di /api/*. Deploy otomatis dari main lewat Workers Builds (npx wrangler deploy).
+  "name": "tools-web-view",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-11-27",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    // Hanya /api/* yang menjalankan Worker; semua halaman lain disajikan langsung dari assets.
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}

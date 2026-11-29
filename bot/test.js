@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { makeLoader } = require('./bot');
+const { pathToFileURL } = require('url');
 
 /* ---------- blok 1: perintah, server, media, pairing, pengingat ---------- */
 {
@@ -395,5 +396,140 @@ test('efek audio, video, dan filter gambar menghasilkan berkas valid', OPT, asyn
   const g = await run('.togif', { getMedia: async () => ({ kind: 'video', buffer: vid }) }); assert.equal(g.c.out.docs[0].f, 'video.gif');
   const fr = await run('.frame 1', { getMedia: async () => ({ kind: 'video', buffer: vid }) }); assert.equal(fr.c.out.images.length, 1);
   assert.match((await run('.filter sepia')).t, /Kirim atau balas/); assert.match((await run('.kecepatan 9')).t, /0,25 sampai 4/); assert.match((await run('.putar')).t, /Pilihan/);
+});
+}
+
+/* ---------- blok 3: API situs (worker.mjs) dan perintah bot yang memakainya (tanpa jaringan: fetch ditiru) ---------- */
+{
+const load = makeLoader();
+process.env.WEB_API = 'https://api.uji.test/'; process.env.WEB_API_KEY = '';
+process.env.DATA_DIR = require('os').tmpdir() + '/wabot-test-data3-' + process.pid;
+const webapi = load('webapi');
+const { dispatch, _lastUse } = load('handler');
+const workerUrl = pathToFileURL(path.join(__dirname, '..', 'worker.mjs')).href;
+const origFetch = global.fetch;
+/** Jalankan fn dengan fetch palsu: handler(url, init) -> Response; semua panggilan dicatat di calls. */
+async function withFetch(handler, fn) {
+  const calls = []; global.fetch = async (url, init = {}) => { calls.push({ url: String(url), init }); return handler(String(url), init); };
+  try { return await fn(calls); } finally { global.fetch = origFetch; }
+}
+const J = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+const T = (s, status = 200) => new Response(s, { status });
+function mkctx(over = {}) {
+  const out = { texts: [] };
+  return Object.assign({ out, sender: '628' + Math.random().toString().slice(2, 10), isOwner: false, name: 'Tester', mentioned: [], quotedText: '',
+    reply: async (t) => { out.texts.push(t); }, chat: 'x@s.whatsapp.net', getMedia: async () => null }, over);
+}
+const run = async (cmd, over) => { _lastUse.clear(); const c = mkctx(over); await dispatch(c, cmd); return c.out.texts.join('\n'); };
+const form = (name, bytes, type = 'image/jpeg') => { const fd = new FormData(); fd.append('file', new File([bytes], name, { type })); return fd; };
+
+test('webapi: unggah berkas ke API situs, alamat dari WEB_API (garis miring akhir dibuang)', async () => {
+  await withFetch(() => J({ ok: true, url: 'https://files.catbox.moe/a.jpg' }), async (calls) => {
+    assert.equal(await webapi.upload(Buffer.from('halo'), 'file.jpg', 'image/jpeg', '24h'), 'https://files.catbox.moe/a.jpg');
+    assert.equal(calls[0].url, 'https://api.uji.test/api/upload?temp=24h'); assert.equal(calls[0].init.method, 'POST');
+    const f = calls[0].init.body.get('file'); assert.equal(f.name, 'file.jpg'); assert.equal(f.size, 4);
+  });
+});
+test('webapi: galat dari API, jaringan putus, dan waktu habis menjadi pesan yang jelas', async () => {
+  await withFetch(() => J({ ok: false, error: 'Berkas terlalu besar' }, 413), async () => { await assert.rejects(webapi.short('https://a.id'), /Berkas terlalu besar/); });
+  await withFetch(() => T('<html>', 502), async () => { await assert.rejects(webapi.short('https://a.id'), /API web gagal \(502\)/); });
+  await withFetch(() => { throw new TypeError('fetch failed'); }, async () => { await assert.rejects(webapi.rates(), /tidak bisa dihubungi/); });
+  await withFetch(() => { const e = new Error('x'); e.name = 'AbortError'; throw e; }, async () => { await assert.rejects(webapi.rates(), /waktu habis/); });
+});
+test('perintah tourl: unggah media, tautan sementara, dan tanpa media', async () => {
+  await withFetch(() => J({ ok: true, url: 'https://litter.catbox.moe/x.png' }), async (calls) => {
+    const t = await run('.tourl 24h', { getMedia: async () => ({ kind: 'image', buffer: Buffer.from('png'), mimetype: 'image/png' }) });
+    assert.match(t, /https:\/\/litter\.catbox\.moe\/x\.png/); assert.match(t, /Berlaku 24h/);
+    assert.equal(calls[0].url, 'https://api.uji.test/api/upload?temp=24h'); assert.equal(calls[0].init.body.get('file').name, 'file.png');
+    assert.match(await run('.upload', { getMedia: async () => ({ kind: 'image', buffer: Buffer.from('x'), mimetype: 'image/jpeg' }) }), /catbox/);
+    assert.equal(calls[1].url, 'https://api.uji.test/api/upload');
+  });
+  assert.match(await run('.tourl'), /Kirim atau balas/);
+  await withFetch(() => J({ ok: false, error: 'Catbox menolak: x' }, 502), async () => {
+    assert.match(await run('.tourl', { getMedia: async () => ({ kind: 'image', buffer: Buffer.from('x'), mimetype: 'image/jpeg' }) }), /⚠️ Catbox menolak/);
+  });
+});
+test('perintah pendek: tautan dipendekkan, contoh bila salah, galat API', async () => {
+  await withFetch(() => J({ ok: true, short: 'https://is.gd/abc' }), async (calls) => {
+    assert.match(await run('.pendek https://contoh.com/halaman-panjang'), /https:\/\/is\.gd\/abc/);
+    assert.equal(calls[0].url, 'https://api.uji.test/api/short?url=' + encodeURIComponent('https://contoh.com/halaman-panjang'));
+  });
+  assert.match(await run('.short ngawur'), /Contoh/);
+  await withFetch(() => J({ ok: false, error: 'Layanan pemendek tautan gagal' }, 502), async () => { assert.match(await run('.pendek https://a.id'), /⚠️ Layanan pemendek/); });
+});
+test('kurs: pakai API situs; bila gagal, langsung ke penyedia kurs; bila keduanya gagal, perkiraan offline', async () => {
+  const rates = { USD: 1, IDR: 16000, EUR: 0.9 };
+  await withFetch(() => J({ ok: true, rates }), async (calls) => {
+    const t = await run('.kurs 1 usd idr'); assert.match(t, /Kurs terbaru/); assert.match(t, /16\.000/); assert.equal(calls.length, 1); assert.match(calls[0].url, /^https:\/\/api\.uji\.test\/api\/kurs/);
+  });
+  await withFetch((url) => (url.startsWith('https://api.uji.test') ? J({ ok: false, error: 'x' }, 502) : J({ rates })), async (calls) => {
+    assert.match(await run('.kurs 1 usd idr'), /Kurs terbaru/); assert.match(calls[1].url, /open\.er-api\.com/);
+  });
+  await withFetch(() => { throw new TypeError('offline'); }, async () => { assert.match(await run('.kurs 1 usd idr'), /perkiraan \(offline\)/); });
+});
+
+const call = async (urlPath, init = {}, env = {}) => (await import(workerUrl)).default.fetch(new Request('https://situs.test' + urlPath, init), env);
+test('worker: daftar endpoint, CORS, 404 dan 405', async () => {
+  const r = await call('/api'); assert.equal(r.status, 200); assert.equal(r.headers.get('access-control-allow-origin'), '*');
+  const j = await r.json(); assert.equal(j.ok, true); assert.ok(j.endpoints.some((e) => e.path === '/api/upload'));
+  assert.equal((await call('/api/', {})).status, 200);
+  const o = await call('/api/upload', { method: 'OPTIONS' }); assert.equal(o.status, 204); assert.match(o.headers.get('access-control-allow-headers'), /authorization/);
+  assert.equal((await call('/api/tidak-ada')).status, 404); assert.equal((await call('/api/upload')).status, 405); assert.equal((await call('/api', { method: 'POST' })).status, 405);
+});
+test('worker: halaman selain /api diteruskan ke assets', async () => {
+  const env = { ASSETS: { fetch: async (req) => new Response('statis ' + new URL(req.url).pathname) } };
+  assert.equal(await (await call('/tools/pdf-tools', {}, env)).text(), 'statis /tools/pdf-tools');
+  assert.equal((await call('/halaman')).status, 404);
+});
+test('worker: upload ke Catbox (permanen) dan Litterbox (sementara)', async () => {
+  await withFetch(() => T('https://files.catbox.moe/abc.jpg\n'), async (calls) => {
+    const r = await call('/api/upload', { method: 'POST', body: form('foto saya (1).jpg', 'isi') }); const j = await r.json();
+    assert.deepEqual([r.status, j.ok, j.url, j.host, j.size, j.expires], [200, true, 'https://files.catbox.moe/abc.jpg', 'catbox', 3, null]);
+    assert.equal(calls[0].url, 'https://catbox.moe/user/api.php'); const fd = calls[0].init.body;
+    assert.equal(fd.get('reqtype'), 'fileupload'); assert.equal(fd.get('fileToUpload').name, 'foto_saya_1_.jpg'); assert.equal(fd.get('time'), null);
+  });
+  await withFetch(() => T('https://litter.catbox.moe/q.png'), async (calls) => {
+    const j = await (await call('/api/upload?temp=72h', { method: 'POST', body: form('a.png', 'x', 'image/png') })).json();
+    assert.deepEqual([j.ok, j.host, j.expires], [true, 'litterbox', '72h']); assert.match(calls[0].url, /litterbox\.catbox\.moe/); assert.equal(calls[0].init.body.get('time'), '72h');
+  });
+  await withFetch(() => T('https://files.catbox.moe/raw.bin'), async (calls) => {   // badan mentah + ?name=
+    const j = await (await call('/api/upload?name=data.bin', { method: 'POST', body: new Uint8Array([1, 2, 3]), headers: { 'content-type': 'application/octet-stream' } })).json();
+    assert.equal(j.ok, true); assert.equal(calls[0].init.body.get('fileToUpload').name, 'data.bin'); assert.equal(calls[0].init.body.get('fileToUpload').size, 3);
+  });
+});
+test('worker: upload menolak masukan salah tanpa menghubungi Catbox', async () => {
+  await withFetch(() => { throw new Error('tidak boleh dipanggil'); }, async (calls) => {
+    assert.equal((await call('/api/upload', { method: 'POST', body: form('a.jpg', '') })).status, 400);                       // kosong
+    assert.equal((await call('/api/upload', { method: 'POST', body: new FormData() })).status, 400);                         // tanpa kolom file
+    assert.equal((await call('/api/upload?temp=5h', { method: 'POST', body: form('a.jpg', 'x') })).status, 400);              // temp tidak dikenal
+    assert.equal((await call('/api/upload', { method: 'POST', body: form('a.jpg', Buffer.alloc(26 * 1024 * 1024)) })).status, 413); // > 25 MB
+    assert.equal(calls.length, 0);
+  });
+});
+test('worker: API_KEY opsional melindungi upload; galat Catbox/jaringan jadi 502', async () => {
+  const env = { API_KEY: 'rahasia' };
+  assert.equal((await call('/api/upload', { method: 'POST', body: form('a.jpg', 'x') }, env)).status, 401);
+  assert.equal((await call('/api/upload', { method: 'POST', body: form('a.jpg', 'x'), headers: { authorization: 'Bearer salah' } }, env)).status, 401);
+  await withFetch(() => T('https://files.catbox.moe/ok.jpg'), async () => {
+    assert.equal((await call('/api/upload', { method: 'POST', body: form('a.jpg', 'x'), headers: { authorization: 'Bearer rahasia' } }, env)).status, 200);
+  });
+  await withFetch(() => T('Lanjut: dilarang', 412), async () => { const r = await call('/api/upload', { method: 'POST', body: form('a.jpg', 'x') }); assert.equal(r.status, 502); assert.match((await r.json()).error, /Catbox menolak: Lanjut/); });
+  await withFetch(() => { const e = new Error('t'); e.name = 'TimeoutError'; throw e; }, async () => { const r = await call('/api/upload', { method: 'POST', body: form('a.jpg', 'x') }); assert.equal(r.status, 502); assert.match((await r.json()).error, /waktu habis/); });
+});
+test('worker: short dan kurs', async () => {
+  await withFetch(() => J({ shorturl: 'https://is.gd/xyz' }), async (calls) => {
+    const j = await (await call('/api/short?url=' + encodeURIComponent('https://contoh.com/a?b=1'))).json();
+    assert.deepEqual([j.ok, j.short], [true, 'https://is.gd/xyz']); assert.equal(calls[0].url, 'https://is.gd/create.php?format=json&url=' + encodeURIComponent('https://contoh.com/a?b=1'));
+  });
+  await withFetch(() => J({ errorcode: 1, errormessage: 'URL tidak valid' }), async () => { const r = await call('/api/short?url=https://x.id'); assert.equal(r.status, 502); assert.match((await r.json()).error, /URL tidak valid/); });
+  assert.equal((await call('/api/short?url=ftp://x.id')).status, 400); assert.equal((await call('/api/short')).status, 400);
+  await withFetch(() => J({ result: 'success', time_last_update_utc: 'hari ini', rates: { USD: 1, IDR: 16000 } }), async (calls) => {
+    const r = await call('/api/kurs?base=usd&to=idr&amount=2'); const j = await r.json();
+    assert.deepEqual([r.status, j.base, j.rates, j.result], [200, 'USD', { IDR: 16000 }, 32000]); assert.equal(r.headers.get('cache-control'), 'public, max-age=300'); assert.equal(calls[0].url, 'https://open.er-api.com/v6/latest/USD');
+    assert.equal((await (await call('/api/kurs')).json()).rates.IDR, 16000);
+    assert.equal((await call('/api/kurs?to=XXX')).status, 400);
+  });
+  assert.equal((await call('/api/kurs?base=dolar')).status, 400); assert.equal((await call('/api/kurs?amount=abc')).status, 400);
+  await withFetch(() => J({ result: 'error' }), async () => { assert.equal((await call('/api/kurs?base=ZZZ')).status, 502); });
 });
 }

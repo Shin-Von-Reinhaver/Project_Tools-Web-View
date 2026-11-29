@@ -63,6 +63,9 @@ module.exports = {
   port,
   publicUrl: env('PUBLIC_URL', '').replace(/\/+$/, ''),
   panelUrl: env('PANEL_URL', '').replace(/\/+$/, ''),
+  // API situs (worker.mjs): unggah berkas, pemendek tautan, kurs. Tanpa pairing/panel; ganti WEB_API bila situsmu beda alamat.
+  webApi: env('WEB_API', 'https://tools-web-view.shin-von-reinhaver.workers.dev').replace(/\/+$/, ''),
+  webApiKey: env('WEB_API_KEY', ''),
   tunnel: env('TUNNEL', '0') === '1',
   pairNumber: digits(env('PAIR_NUMBER', '')),
   isTermux: !!process.env.TERMUX_VERSION || /com\.termux/.test(process.env.PREFIX || ''),
@@ -78,6 +81,31 @@ module.exports = {
   cooldownMs: 3000,
   digits,
 };
+};
+
+/* ======================= webapi ======================= */
+defs.webapi = function (module, exports, require) {
+/* Klien API situs (worker.mjs). Alamat dari WEB_API; tidak perlu kunci, pairing, panel, atau tunnel. */
+const cfg = require('./config');
+async function call(path, init = {}, ms = 30000) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), ms);
+  let res;
+  try {
+    res = await fetch(cfg.webApi + path, { ...init, signal: ctl.signal, headers: { ...(cfg.webApiKey ? { Authorization: 'Bearer ' + cfg.webApiKey } : {}), ...(init.headers || {}) } });
+  } catch (e) {
+    throw new Error(e && e.name === 'AbortError' ? 'API web tidak merespons (waktu habis)' : 'API web tidak bisa dihubungi');
+  } finally { clearTimeout(tm); }
+  let j = null; try { j = await res.json(); } catch (e) { /* bukan JSON */ }
+  if (!res.ok || !j || j.ok === false) throw new Error((j && j.error) || 'API web gagal (' + res.status + ')');
+  return j;
+}
+async function upload(buffer, name, mime, temp) {
+  const fd = new FormData(); fd.append('file', new Blob([buffer], { type: mime || 'application/octet-stream' }), name || 'file');
+  return (await call('/api/upload' + (temp ? '?temp=' + encodeURIComponent(temp) : ''), { method: 'POST', body: fd }, 60000)).url;
+}
+const short = async (url) => (await call('/api/short?url=' + encodeURIComponent(url))).short;
+const rates = async (base) => (await call('/api/kurs?base=' + encodeURIComponent(base || 'USD'), {}, 6000)).rates;
+module.exports = { call, upload, short, rates };
 };
 
 /* ======================= db ======================= */
@@ -610,9 +638,12 @@ async function kurs(args) {
   if (args.length < 3) fail('Contoh: kurs 100 usd idr');
   const amount = parseAmount(args[0]); let rates = FX0, note = '_Kurs perkiraan (offline)_';
   try {
-    const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 6000);
-    const j = await (await fetch('https://open.er-api.com/v6/latest/USD', { signal: ctl.signal })).json(); clearTimeout(tm);
-    if (j && j.rates && j.rates.IDR) { rates = Object.fromEntries(Object.keys(FX0).map((c) => [c, j.rates[c] || FX0[c]])); note = '_Kurs terbaru_'; }
+    let live;
+    try { live = await require('./webapi').rates('USD'); } catch (e) {   // API situs dulu; bila gagal, langsung ke penyedia kurs
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 6000);
+      try { live = (await (await fetch('https://open.er-api.com/v6/latest/USD', { signal: ctl.signal })).json()).rates; } finally { clearTimeout(tm); }
+    }
+    if (live && live.IDR) { rates = Object.fromEntries(Object.keys(FX0).map((c) => [c, live[c] || FX0[c]])); note = '_Kurs terbaru_'; }
   } catch (e) { /* pakai perkiraan */ }
   const r = kursHitung(amount, args[1], args[2], rates), t = args[2].toUpperCase();
   return `💱 ${nf(amount, 2)} ${args[1].toUpperCase()} = *${nf(r, t === 'IDR' || t === 'VND' || t === 'KRW' ? 0 : r < 1 ? 6 : 2)} ${t}*\n${note}`;
@@ -1183,6 +1214,7 @@ const media = require('./media');
 const reminders = require('./reminders');
 const tools = require('./tools');
 const menu = require('./menu');
+const webapi = require('./webapi');
 
 const pdfQueue = new Map(); // nomor -> { items: Buffer[], at }
 const PDF_MAX = 15;
@@ -1366,6 +1398,25 @@ const registry = [
     run: async (ctx) => {
       if (!ctx.text) return ctx.reply(`Contoh: *${ctx.prefix}qr https://contoh.com*`);
       return ctx.sendImage(await media.makeQr(ctx.text), 'Kode QR');
+    } },
+  // Memakai API situs (worker.mjs), tanpa koneksi/pairing ke web: bot hanya memanggil WEB_API.
+  { name: 'tourl', aliases: ['upload', 'catbox'], category: 'QR & Link', desc: 'Unggah gambar/video/audio/dokumen jadi tautan (Catbox). Tambah 1h/12h/24h/72h untuk tautan sementara', usage: 'tourl [24h]', heavy: true,
+    run: async (ctx) => {
+      const m = await ctx.getMedia();
+      if (!m) return ctx.reply(`Kirim atau balas gambar/video/audio/dokumen dengan *${ctx.prefix}tourl* (atau *${ctx.prefix}tourl 24h* untuk tautan sementara).`);
+      const temp = (ctx.args.find((a) => /^(1|12|24|72)h$/i.test(a)) || '').toLowerCase();
+      const ext = ({ 'image/jpeg': 'jpg', 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/ogg': 'ogg', 'video/mp4': 'mp4', 'application/pdf': 'pdf' })[m.mimetype]
+        || String(m.mimetype || '').split('/')[1].replace(/[^a-z0-9].*$/i, '') || 'bin';
+      try {
+        const url = await webapi.upload(m.buffer, 'file.' + ext, m.mimetype, temp);
+        return ctx.reply(`🔗 ${url}${temp ? `\n_Berlaku ${temp}_` : ''}`);
+      } catch (e) { return ctx.reply('⚠️ ' + e.message); }
+    } },
+  { name: 'pendek', aliases: ['short', 'shorten'], category: 'QR & Link', desc: 'Pendekkan tautan panjang', usage: 'pendek https://contoh.com/halaman-panjang',
+    run: async (ctx) => {
+      const u = bodyOf(ctx).split(/\s+/)[0];
+      if (!/^https?:\/\/\S+$/i.test(u)) return ctx.reply(`Contoh: *${ctx.prefix}pendek https://contoh.com/halaman-panjang*`);
+      try { return ctx.reply('🔗 ' + await webapi.short(u)); } catch (e) { return ctx.reply('⚠️ ' + e.message); }
     } },
   { name: 'hitung', aliases: ['calc', 'kalkulator'], category: 'Utilitas', desc: 'Kalkulator ilmiah: + − × ÷ ^ % ! √ sin cos tan log ln π. Tambah "rad" untuk radian', usage: 'hitung <ekspresi>',
     run: T((ctx) => {

@@ -24,7 +24,7 @@ termux-wake-lock && npm start
 ```
 Pertama kali, masukkan nomor WhatsApp bot di terminal lalu pakai kode tautan: WhatsApp → Perangkat tertaut → Tautkan dengan nomor telepon. Berikutnya cukup `npm start`. Di PC/server: Node.js 20+ dan ffmpeg, lalu `cd bot && npm install && npm start`.
 
-Daftar perintah: ketik `.menu` di WhatsApp. Kirim pesan lewat API (maks. 30/menit): `GET /api/send?key=KUNCI&to=6281234567890&message=Halo`.
+API situs (`worker.mjs`, tanpa login): `GET /api` menampilkan semua endpoint. Daftar perintah: ketik `.menu` di WhatsApp. Kirim pesan lewat API (maks. 30/menit): `GET /api/send?key=KUNCI&to=6281234567890&message=Halo`.
 
 Pengaturan bot (semua opsional, taruh di `bot/.env` sebagai `NAMA=nilai`):
 
@@ -39,6 +39,7 @@ Pengaturan bot (semua opsional, taruh di `bot/.env` sebagai `NAMA=nilai`):
 | `ALLOWED_ORIGIN` | situs yang boleh memanggil API (`*` = semua; sebaiknya alamat situsmu) |
 | `PANEL_URL`, `PUBLIC_URL` | alamat situs / alamat publik bot bila di belakang domain atau proxy |
 | `SERVE_STATIC` | `1` = bot juga menyajikan `index.html` dan `tools/` |
+| `WEB_API`, `WEB_API_KEY` | alamat API situs (bawaan: situs ini) untuk `.tourl`, `.pendek`, `.kurs`; kunci hanya bila `API_KEY` diset di Worker |
 
 ## Mengubah & menguji
 Kerja langsung di `main`. Ubah **sumbernya**, bukan hasil build: `build/src.js` (kit, hub, `app/<alat>`), `build/src.css`, `build/data.json` (kamus EN, katalog), `build/vendor.js`. `tools/audio|dev|qr|text|utility-tools.html` adalah hasil build; `index.html` dan `tools/pdf|image|video-tools.html` ditulis tangan (build hanya menyuntikkan kit dan kamus).

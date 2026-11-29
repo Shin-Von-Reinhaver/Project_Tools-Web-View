@@ -10,3 +10,4 @@ node_modules/
 bot/.env
 bot/data/
 bot/auth/
+.wrangler/
