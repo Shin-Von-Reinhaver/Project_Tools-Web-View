@@ -7,4 +7,6 @@ node_modules/
 
 # Rahasia & data lokal bot
 .env
+bot/.env
 bot/data/
+bot/auth/

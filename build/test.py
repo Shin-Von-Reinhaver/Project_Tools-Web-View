@@ -1,0 +1,362 @@
+#!/usr/bin/env python3
+"""Semua tes UI/PWA/panel/aksesibilitas dalam satu berkas (Playwright untuk Python).
+Pasang:    pip install playwright==1.63.0 && python3 -m playwright install chromium && (cd bot && npm ci)
+Jalankan:  python3 build/test.py [ui] [pwa] [panel] [a11y] [--browser chromium|firefox|webkit]   (tanpa nama = semua)
+  ui     semua alat terbuka tanpa galat, tombol bantuan, tanpa overflow 320-1280 px, offline, versi cache
+  pwa    service worker, rilis baru, cache, offline, dan iframe penampil saat hosting mengalihkan .html (seperti Cloudflare Workers)
+  panel  panel bot: login, sesi kedaluwarsa, kunci salah/terkunci, pairing (stub), mixed-content. Tidak menyambung ke WhatsApp
+  a11y   kontras 11 tampilan, axe WCAG A/AA, keyboard, fokus, reduced-motion
+Opsional: PW_CHROMIUM=/jalan/ke/chromium memakai browser itu (mis. di server tanpa unduhan Playwright; ditambah --no-sandbox)."""
+import functools, http.server, importlib.util, json, os, re, shutil, socket, ssl, subprocess, sys, tempfile, threading, time, urllib.request
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KEY = 'tes-kunci-sangat-panjang-1234567890'
+HUB = ['utility-tools', 'text-tools', 'dev-tools', 'qr-tools', 'audio-tools']
+OLD = ['pdf-tools', 'image-tools', 'video-tools']
+AXE_PATH = os.path.join(ROOT, 'bot', 'node_modules', 'axe-core', 'axe.min.js')
+bname = sys.argv[sys.argv.index('--browser') + 1] if '--browser' in sys.argv else 'chromium'
+KNOWN = {('tools/pdf-tools.html', 'nested-interactive'), ('tools/image-tools.html', 'nested-interactive')}
+fails = []
+_spec = importlib.util.spec_from_file_location('shin_build', os.path.join(ROOT, 'build', 'build.py')); _bm = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_bm)
+SKINS = _bm.SKINS   # daftar tema dari sumber yang sama dengan build
+
+def check(name, ok, info=''):
+    print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  -> ' + str(info)[:240]))
+    if not ok: fails.append(name)
+
+def launch(p):
+    if os.environ.get('PW_CHROMIUM'): return getattr(p, bname).launch(executable_path=os.environ['PW_CHROMIUM'], args=['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'])
+    return getattr(p, bname).launch()
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+def free_port():
+    s = socket.socket(); s.bind(('0.0.0.0', 0)); p = s.getsockname()[1]; s.close(); return p
+
+def serve(root, host='127.0.0.1', https=False, tmp=None, handler=Quiet):
+    port = free_port(); srv = http.server.ThreadingHTTPServer((host, port), functools.partial(handler, directory=root))
+    if https:
+        crt, key = os.path.join(tmp, 'c.pem'), os.path.join(tmp, 'k.pem')
+        subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', key, '-out', crt, '-subj', '/CN=localhost', '-days', '1',
+                        '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], check=True, capture_output=True)
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER); ctx.load_cert_chain(crt, key); srv.socket = ctx.wrap_socket(srv.socket, server_side=True)
+    threading.Thread(target=srv.serve_forever, daemon=True).start(); return port, srv
+
+# =============================== ui ===============================
+def t_ui():
+    port, _ = serve(ROOT, host='127.0.0.1'); B = f'http://127.0.0.1:{port}/'
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'build', 'build.py'), '--check'], capture_output=True, text=True)
+    check('versi cache sw.js sesuai isi situs (build.py --check)', r.returncode == 0, r.stdout)
+    with sync_playwright() as p:
+        b = launch(p)
+        ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page(); errs = []
+        pg.on('pageerror', lambda e: errs.append(str(e)))
+        # 1. setiap alat hub terbuka tanpa galat, punya tombol ? yang membuka dialog, dan tidak ada kontrol bersarang
+        for app in HUB:
+            pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc')
+            n = pg.locator('.tc').count()
+            check(f'{app}: tiap kartu punya tombol bantuan', pg.locator('.tcw > .hq').count() == n, (n, pg.locator('.tcw > .hq').count()))
+            check(f'{app}: tombol tidak bersarang', pg.locator('.tc button, .tc [role=button], .tc a').count() == 0)
+            pg.locator('.tcw > .hq').first.click(); check(f'{app}: dialog bantuan terbuka', pg.evaluate("document.querySelector('#hlp').open"))
+            pg.keyboard.press('Escape'); check(f'{app}: Escape menutup dialog', not pg.evaluate("document.querySelector('#hlp').open"))
+            for i in range(n):
+                pg.locator('.tc').nth(i).click(); pg.wait_for_timeout(60)
+                if pg.locator('#stage .out.err').count() and 'stack' in pg.locator('#stage .out.err').first.inner_text().lower(): check(f'{app} alat {i} tanpa tumpukan galat', False)
+                pg.go_back(); pg.wait_for_timeout(40)
+            check(f'{app}: tanpa galat JS', not errs, errs[:2]); errs.clear()
+        for app in OLD:
+            pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc'); check(f'{app}: terbuka tanpa galat JS', not errs, errs[:2]); errs.clear()
+        # 2. kotak bantuan Video Tools tidak boleh mengecil jadi lingkaran (bentrok kelas .hq)
+        ctx.close(); ctx = b.new_context(viewport={'width': 720, 'height': 900}); pg = ctx.new_page()
+        pg.goto(B + 'tools/video-tools.html'); pg.wait_for_selector('.tc')
+        vid = os.path.join(ROOT, 'build', 'sample.webm')
+        if os.path.exists(vid):
+            pg.set_input_files('#fi', vid); pg.wait_for_timeout(1500); pg.evaluate("document.querySelectorAll('.tc')[0].click()"); pg.wait_for_timeout(300); pg.click('#hq')
+            w = pg.evaluate("document.querySelector('#pb .note').getBoundingClientRect().width"); check('Video Tools: kotak "Cara pakai" selebar panel', w > 300, w)
+        ctx.close()
+        # 3. preferensi rusak / pesan asing tidak merusak beranda
+        ctx = b.new_context(); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(B + 'index.html'); pg.wait_for_timeout(500)
+        pg.evaluate("window.postMessage({kit:'prefs',p:{theme:'x',lang:'xx',skin:'zz'}},'*')"); pg.wait_for_timeout(200)
+        check('pesan prefs dari sumber tak tepercaya diabaikan', pg.evaluate("[localStorage.getItem('sv-theme'),localStorage.getItem('sv-lang')]") == [None, None])
+        pg.evaluate("localStorage.setItem('sv-lang','xx');localStorage.setItem('sv-theme','x');localStorage.setItem('sv-skin','zz')"); pg.reload(); pg.wait_for_timeout(900)
+        check('nilai tersimpan yang rusak tidak mematikan beranda', not errs and pg.locator('[data-a=open]').count() >= 8, errs[:2])
+        ctx.close()
+        # 4. tidak ada overflow horizontal di 320/375/768/1280
+        for w in (320, 375, 768, 1280):
+            ctx = b.new_context(viewport={'width': w, 'height': 800}); pg = ctx.new_page(); bad = []
+            for page in ['index.html'] + [f'tools/{a}.html' for a in HUB + OLD]:
+                pg.goto(B + page); pg.wait_for_timeout(350)
+                if pg.evaluate("document.documentElement.scrollWidth>innerWidth"): bad.append(page)
+            check(f'tanpa overflow horizontal di {w}px', not bad, bad); ctx.close()
+        # 5. offline setelah service worker aktif
+        ctx = b.new_context(); pg = ctx.new_page(); pg.goto(B + 'index.html'); pg.wait_for_timeout(800)
+        pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.reload(); pg.wait_for_timeout(1500); ctx.set_offline(True)
+        ok = True
+        for page in ['index.html', 'tools/utility-tools.html']:
+            try: ok &= pg.goto(B + page, wait_until='domcontentloaded', timeout=8000).status == 200
+            except Exception: ok = False
+        check('situs terbuka offline setelah service worker aktif', ok); ctx.close()
+        b.close()
+
+# =============================== pwa ===============================
+class Pages(http.server.SimpleHTTPRequestHandler):
+    """Meniru Cloudflare Workers: /tools/x.html dialihkan (307) ke /tools/x, dan /tools/x menyajikan x.html."""
+    def log_message(self, *a): pass
+    def do_GET(self):
+        path, _, q = self.path.partition('?')
+        if path.endswith('.html'):
+            to = '/' if path == '/index.html' else path[:-5]
+            self.send_response(307); self.send_header('Location', to + ('?' + q if q else '')); self.end_headers(); return
+        super().do_GET()
+    def translate_path(self, path):
+        p = super().translate_path(path)
+        return p + '.html' if not os.path.splitext(p)[1] and not os.path.exists(p) and os.path.exists(p + '.html') else p
+    def end_headers(self):
+        if not self.path.endswith('sw.js'): self.send_header('Cache-Control', 'public, max-age=600')
+        else: self.send_header('Cache-Control', 'no-cache')
+        super().end_headers()
+
+def t_pwa():
+    tmp = tempfile.mkdtemp(prefix='pwa-'); site = os.path.join(tmp, 'site')
+    shutil.copytree(ROOT, site, ignore=shutil.ignore_patterns('.git', 'node_modules', 'bot', '__pycache__', 'build'))
+    port, _ = serve(site, host='127.0.0.1', handler=Pages); B = f'http://127.0.0.1:{port}/'
+    sw = lambda: open(os.path.join(site, 'sw.js'), encoding='utf-8').read()
+    ver = lambda: re.search(r"const VERSION='([^']+)'", sw()).group(1)
+    v1 = ver()
+    with sync_playwright() as p:
+        b = launch(p); ctx = b.new_context(); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg.goto(B + 'index.html'); pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.reload(); pg.wait_for_timeout(1500)
+        keys = pg.evaluate("caches.keys()"); check(f'[{bname}] service worker aktif dan cache {v1} terisi', keys == [v1], keys)
+        n = pg.evaluate("caches.open(%r).then(c=>c.keys()).then(k=>k.length)" % v1); check(f'[{bname}] semua berkas inti ter-cache (>=15)', n >= 15, n)
+        img1 = pg.evaluate("fetch('/assets/images.jpeg').then(r=>r.arrayBuffer()).then(b=>b.byteLength)")
+        pg.goto(B + '#utility-tools'); pg.wait_for_timeout(3000)  # penampil membuka alat di iframe
+        fr = next((f for f in pg.frames if f != pg.main_frame and 'utility-tools' in f.url), None)
+        try: ok = bool(fr and fr.evaluate("document.querySelectorAll('.tc').length>0"))
+        except Exception: ok = False
+        check(f'[{bname}] alat tampil di iframe walau hosting mengalihkan .html (bukan ikon halaman rusak)', ok, fr.url if fr else 'frame tidak ada')
+        pg.goto(B + 'tools/utility-tools.html'); pg.wait_for_selector('.tc'); t1 = pg.title()
+        # --- rilis versi baru: ubah halaman, gambar, dan VERSION
+        up = os.path.join(site, 'tools', 'utility-tools.html'); h = open(up, encoding='utf-8').read(); open(up, 'w', encoding='utf-8').write(h.replace('</head>', '<meta name="rilis" content="2"></head>', 1))
+        with open(os.path.join(site, 'assets', 'images.jpeg'), 'ab') as f: f.write(b'\0' * 17)
+        v2 = v1 + '-r2'; new_sw = sw().replace(v1, v2); open(os.path.join(site, 'sw.js'), 'w', encoding='utf-8').write(new_sw)
+        def wait_keys(sec):
+            for _ in range(int(sec * 4)):
+                if pg.evaluate("caches.keys()") == [v2]: return True
+                pg.wait_for_timeout(250)
+            return False
+        pg.goto(B + 'index.html'); natural = wait_keys(10)  # navigasi memicu pemeriksaan pembaruan sw.js
+        if not natural: pg.evaluate("navigator.serviceWorker.getRegistration().then(r=>r.update())"); wait_keys(10)
+        print(f'INFO  [{bname}] pembaruan otomatis lewat navigasi: ' + ('ya' if natural else 'tidak dalam 10 dtk (butuh update() manual)'))
+        pg.goto(B + 'index.html', wait_until='domcontentloaded'); pg.wait_for_timeout(1500)
+        keys = pg.evaluate("caches.keys()"); check(f'[{bname}] cache lama dihapus, hanya {v2}', keys == [v2], keys)
+        pg.goto(B + 'tools/utility-tools.html'); pg.wait_for_selector('.tc')
+        rel = lambda: pg.evaluate("document.querySelector('meta[name=rilis]')&&document.querySelector('meta[name=rilis]').content")
+        check(f'[{bname}] halaman HTML memuat versi baru walau Cache-Control max-age=600', rel() == '2', rel())
+        img2 = pg.evaluate("fetch('/assets/images.jpeg').then(r=>r.arrayBuffer()).then(b=>b.byteLength)")
+        check(f'[{bname}] aset non-HTML (cache-first) ikut baru setelah versi naik', img2 == img1 + 17, (img1, img2))
+        ctx.set_offline(True)
+        try: r = pg.goto(B + 'tools/utility-tools.html', wait_until='domcontentloaded', timeout=8000); ok = r.status == 200 and rel() == '2'
+        except Exception as e: ok = False
+        check(f'[{bname}] offline menyajikan versi baru dari cache', ok)
+        check(f'[{bname}] tanpa galat JS', not errs, errs[:2]); b.close()
+    shutil.rmtree(tmp, ignore_errors=True)
+
+# =============================== panel ===============================
+BOT_SERVER_JS = r"""
+'use strict';
+/**
+ * Server bot untuk tes e2e. TIDAK menyambung ke WhatsApp: wa.start() tidak dipanggil dan
+ * wa.requestPair diganti stub, jadi tidak ada koneksi atau pesan nyata.
+ * Dipanggil oleh t_panel: node bot_server.js <port> <datadir>   (env: BOT_JS, OWNER_TOKEN, ALLOWED_ORIGIN)
+ */
+const [port, dataDir] = [process.argv[2] || '0', process.argv[3] || require('os').tmpdir()];
+process.env.PORT = port; process.env.DATA_DIR = dataDir; process.env.OWNER_NUMBER = process.env.OWNER_NUMBER || '6281111111111';
+process.env.OWNER_TOKEN = process.env.OWNER_TOKEN || 'tes-kunci-sangat-panjang-1234567890';
+const load = require(process.env.BOT_JS).makeLoader();
+const wa = load('whatsapp');
+const stubCalls = [];
+// Meniru perilaku asli: kode disimpan di wa.state.pairingCode agar polling /api/owner/state ikut membawanya.
+wa.requestPair = async (n) => { stubCalls.push(n); if (!/^\d{8,15}$/.test(String(n || ''))) throw new Error('Nomor tidak valid'); wa.state.pairingCode = 'TEST-0000'; return 'TEST-0000'; };
+const db = load('db'); db.load();
+const server = load('server').create();
+server.listen(+port, '0.0.0.0', () => console.log('READY ' + server.address().port));
+process.on('SIGTERM', () => { server.close(); process.exit(0); });
+"""
+
+def lan_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try: s.connect(('10.255.255.255', 1)); ip = s.getsockname()[0]
+    except Exception: ip = '127.0.0.1'
+    finally: s.close()
+    return ip
+
+def start_bot(tmp, origins):
+    port = free_port(); env = dict(os.environ, OWNER_TOKEN=KEY, ALLOWED_ORIGIN=origins, OWNER_NUMBER='6281111111111')
+    js = os.path.join(tmp, 'bot_server.js'); open(js, 'w').write(BOT_SERVER_JS)
+    env['BOT_JS'] = os.path.join(ROOT, 'bot', 'bot.js')
+    p = subprocess.Popen(['node', js, str(port), os.path.join(tmp, 'botdata-' + str(port))], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    t0 = time.time()
+    while time.time() - t0 < 15:
+        if 'READY' in (p.stdout.readline() or ''): return p, port
+    p.kill(); raise RuntimeError('bot test server tidak mulai')
+
+def http_json(url, method='GET', body=None, headers=None):
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None, headers=dict({'Content-Type': 'application/json'}, **(headers or {})))
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r: return r.status, json.loads(r.read() or b'{}')
+    except urllib.error.HTTPError as e:
+        try: return e.code, json.loads(e.read() or b'{}')
+        except Exception: return e.code, {}
+
+def t_panel():
+    tmp = tempfile.mkdtemp(prefix='panel-e2e-'); procs = []
+    try:
+        ip = lan_ip()
+        site_port, _ = serve(ROOT, host='0.0.0.0'); https_port, _ = serve(ROOT, host='0.0.0.0', https=True, tmp=tmp)
+        origins = f'http://localhost:{site_port},http://127.0.0.1:{site_port},https://localhost:{https_port},https://127.0.0.1:{https_port}'
+        bot, bport = start_bot(tmp, origins); procs.append(bot)
+        base = f'http://localhost:{bport}'
+        # --- API tanpa panel
+        st, j = http_json(base + '/api/status'); check('API /api/status publik tanpa rahasia', st == 200 and 'ownerToken' not in json.dumps(j) and KEY not in json.dumps(j), j)
+        check('/api/owner/state tanpa login ditolak (401)', http_json(base + '/api/owner/state')[0] == 401)
+        check('/api/owner/pair tanpa login ditolak (401)', http_json(base + '/api/owner/pair', 'POST', {'number': '628123456789'})[0] == 401)
+        check('/api/send dengan kunci salah ditolak (401)', http_json(base + '/api/send?key=salah&to=6281&message=x')[0] == 401)
+        st, j = http_json(base + '/api/login', 'POST', {'token': KEY}); sess = j.get('session', '')
+        check('login benar menghasilkan sesi 64-hex', st == 200 and len(sess) == 64, j)
+        check('sesi valid membuka /api/owner/state', http_json(base + '/api/owner/state', headers={'Authorization': 'Bearer ' + sess})[0] == 200)
+        check('sesi palsu ditolak', http_json(base + '/api/owner/state', headers={'Authorization': 'Bearer ' + 'a' * 64})[0] == 401)
+        check('/api/commands tidak membocorkan perintah pemilik', not any(c.get('name') in ('ban', 'bc', 'broadcast') for c in http_json(base + '/api/commands')[1].get('list', [])))
+
+        with sync_playwright() as p:
+            b = launch(p)
+            def page(ctxargs=None):
+                ctx = b.new_context(ignore_https_errors=True, **(ctxargs or {})); pg = ctx.new_page(); pg.errs = []; pg.reqs = []
+                pg.on('pageerror', lambda e: pg.errs.append(str(e)))
+                pg.on('request', lambda r: pg.reqs.append((r.method, r.url)) if '/api/' in r.url else None)
+                return ctx, pg
+            # --- A: link panel benar -> terhubung sebagai Creator
+            ctx, pg = page(); site = f'http://localhost:{site_port}/index.html'
+            pg.goto(f'{site}#bot={base}&key={KEY}'); pg.wait_for_timeout(2500)
+            body = pg.inner_text('#botSec')
+            check('panel terhubung via link (tanpa galat JS)', not pg.errs and pg.locator('#creatorBadge').count() >= 1, (pg.errs, body[:200]))
+            check('kunci dihapus dari URL setelah dipakai', KEY not in pg.url, pg.url)
+            check('daftar perintah dimuat dari bot', pg.locator('#botCmdList').count() == 1 and len(pg.evaluate("document.querySelector('#botCmdList').textContent")) > 200)
+            # --- pairing (stub): input tidak valid vs valid
+            import re
+            def pair_btn(): return pg.locator('#botOwnerBox button.btn').filter(has_text=re.compile('Get code|Minta kode|Dapatkan kode', re.I)).first
+            def pair_in(): return pg.locator('#botOwnerBox input').first
+            if pair_in().count() and pair_btn().count():
+                pair_in().fill('12'); pair_btn().click(); pg.wait_for_timeout(900)
+                check('pairing: nomor tidak valid ditolak (tanpa kode)', 'TEST-0000' not in pg.inner_text('#botOwnerBox'), pg.inner_text('#botOwnerBox')[-160:])
+                pair_in().fill('628123456789'); pair_btn().click(); pg.wait_for_timeout(1200)
+                check('pairing: nomor valid menampilkan kode dari stub (tanpa WhatsApp nyata)', 'TEST-0000' in pg.inner_text('#botOwnerBox'), pg.inner_text('#botOwnerBox')[-200:])
+            else: check('pairing: kolom dan tombol ditemukan', False, pg.inner_text('#botOwnerBox')[:300])
+            ctx.close()
+            # --- B: sesi kedaluwarsa dibuang
+            ctx, pg = page(); pg.goto(site); pg.wait_for_timeout(500)
+            pg.evaluate("(b)=>{localStorage.setItem('botBase',b);localStorage.setItem('botSession',JSON.stringify({s:'a'.repeat(64),exp:Date.now()-1000,base:b}))}", base); pg.reload(); pg.wait_for_timeout(2000)
+            check('sesi kedaluwarsa tidak dipakai (tanpa lencana Creator)', pg.locator('#creatorBadge').count() == 0 and not pg.errs, pg.errs); ctx.close()
+            # --- C: kunci salah, lalu penguncian setelah 5 kali (perilaku terkonfirmasi, lihat README.md)
+            ctx, pg = page(); pg.goto(f'{site}#bot={base}&key=kunci-salah-kunci-salah'); pg.wait_for_timeout(2000)
+            check('kunci salah: tidak masuk sebagai Creator dan tanpa galat JS', pg.locator('#creatorBadge').count() == 0 and not pg.errs, pg.errs); ctx.close()
+            for _ in range(5): http_json(base + '/api/login', 'POST', {'token': 'salah-lagi'})
+            st, j = http_json(base + '/api/login', 'POST', {'token': KEY})
+            check('TERKONFIRMASI: setelah 5 gagal, login benar dari alamat yang sama tetap 429 (global di belakang proxy)', st == 429, (st, j))
+            # --- D: mixed content (situs HTTPS -> bot HTTP)
+            lan = f'http://{ip}:{bport}'
+            if not ip.startswith('127.'):
+                ctx, pg = page(); pg.goto(f'https://localhost:{https_port}/index.html#bot={lan}&key={KEY}'); pg.wait_for_timeout(3000)
+                t = pg.inner_text('#botSec').lower()
+                check('mixed-content: HTTPS -> bot HTTP (IP LAN) tidak crash dan tidak masuk', not pg.errs and pg.locator('#creatorBadge').count() == 0, pg.errs)
+                check('mixed-content: pengguna diberi petunjuk (https/tunnel)', ('https' in t and ('tunnel' in t or 'diblokir' in t or 'blocks' in t)), t[:260])
+                ctx.close()
+            else: print('SKIP mixed-content: tidak ada IP LAN non-loopback di mesin ini')
+            ctx, pg = page(); pg.goto(f'https://localhost:{https_port}/index.html#bot=http://localhost:{bport}&key={KEY}'); pg.wait_for_timeout(3000)
+            reached = '66' in pg.inner_text('#botSec') or pg.locator('#creatorBadge').count() > 0
+            print('INFO  HTTPS -> http://localhost pada', bname, ':', 'tersambung (localhost dianggap tepercaya)' if reached else 'diblokir browser'); 
+            if bname == 'chromium': check('HTTPS -> http://localhost tersambung di Chromium', reached and not pg.errs, pg.errs)
+            ctx.close()
+            b.close()
+    finally:
+        for pr in procs: pr.terminate()
+        shutil.rmtree(tmp, ignore_errors=True)
+
+# =============================== a11y ===============================
+def t_a11y():
+    port, _ = serve(ROOT, host='127.0.0.1'); B = f'http://127.0.0.1:{port}/'
+    axe = open(AXE_PATH).read() if os.path.exists(AXE_PATH) else None
+    if not axe: print('PERINGATAN: axe-core belum terpasang (cd bot && npm ci); tes axe dilewati.')
+    with sync_playwright() as p:
+        b = launch(p)
+        def run_axe(pg, rules=None):
+            pg.evaluate(axe)
+            opts = "{runOnly:{type:'rule',values:%s}}" % rules if rules else "{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21aa']}}"
+            return pg.evaluate("axe.run(document,%s).then(r=>r.violations.map(v=>({id:v.id,impact:v.impact,n:v.nodes.length,ex:(v.nodes[0].target.join(' ')+' '+(v.nodes[0].any[0]?v.nodes[0].any[0].message:'')).slice(0,150)})))" % opts)
+        # 1. kontras warna di semua skin (default terang/gelap + 10 skin)
+        if axe:
+            pages = ['index.html', 'tools/utility-tools.html', 'tools/dev-tools.html#tool=json', 'tools/pdf-tools.html', 'tools/video-tools.html']
+            bad = []
+            for skin in ['default'] + list(SKINS):
+                for scheme in (['light', 'dark'] if skin == 'default' else ['light']):
+                    ctx = b.new_context(viewport={'width': 420, 'height': 900}, color_scheme=scheme)
+                    ctx.add_init_script(f"localStorage.setItem('sv-skin','{skin}');localStorage.setItem('sv-theme','auto')"); pg = ctx.new_page()
+                    for path in pages:
+                        pg.goto(B + path); pg.wait_for_timeout(500)
+                        v = run_axe(pg, "['color-contrast']")
+                        if v: bad.append((skin, scheme, path, v[0]['n'], v[0]['ex'][:90]))
+                    ctx.close()
+            check('kontras warna WCAG AA di semua skin (default terang/gelap + 10 skin)', not bad, bad[:3])
+            # 2. aturan axe serius/kritis (selain masalah yang sudah diketahui)
+            ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page(); allbad = []
+            for path in ['index.html'] + [f'tools/{h}.html' for h in HUB] + ['tools/pdf-tools.html', 'tools/image-tools.html', 'tools/video-tools.html']:
+                pg.goto(B + path); pg.wait_for_timeout(600)
+                for v in run_axe(pg):
+                    if v['impact'] in ('serious', 'critical') and (path, v['id']) not in KNOWN: allbad.append((path, v['id'], v['n'], v['ex'][:80]))
+            check('axe WCAG 2 A/AA: tanpa pelanggaran serius/kritis baru', not allbad, allbad[:3]); ctx.close()
+        # 3. keyboard + dialog bantuan + Escape + fokus kembali
+        ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page()
+        for app in HUB:
+            pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc')
+            first = pg.locator('.tcw > .hq').first; first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(150)
+            inside = pg.evaluate("document.querySelector('#hlp').open && document.querySelector('#hlp').contains(document.activeElement)")
+            check(f'{app}: Enter di tombol ? membuka dialog dan fokus pindah ke dalam', inside)
+            pg.keyboard.press('Tab'); still = pg.evaluate("document.querySelector('#hlp').contains(document.activeElement)"); check(f'{app}: Tab tetap di dalam dialog (focus trap)', still)
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(100)
+            back = pg.evaluate("!document.querySelector('#hlp').open && document.activeElement.classList.contains('hq')")
+            check(f'{app}: Escape menutup dan fokus kembali ke tombol ?', back)
+            pg.locator('.tc').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(200)
+            check(f'{app}: Enter di kartu membuka alat', pg.evaluate("document.querySelector('#tool').classList.contains('on')"))
+            check(f'{app}: judul alat dan tombol kembali punya nama aksesibel', pg.evaluate("[...document.querySelectorAll('#tool .tbar button')].every(b=>(b.getAttribute('aria-label')||b.textContent||b.title).trim().length>0)"))
+        # 4. viewer di beranda: dialog modal, Escape, fokus
+        pg.goto(B + 'index.html'); pg.wait_for_timeout(700)
+        opener = pg.locator('[data-a=open][data-id=pdf-tools]').first; opener.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(900)
+        check('viewer: dibuka lewat keyboard dan atribut dialog benar', pg.evaluate("(()=>{const o=document.querySelector('#ov');return o.classList.contains('on')&&o.getAttribute('role')==='dialog'&&o.getAttribute('aria-modal')==='true'})()"))
+        pg.keyboard.press('Escape'); pg.wait_for_timeout(400); check('viewer: Escape menutup', not pg.evaluate("document.querySelector('#ov').classList.contains('on')"))
+        check('viewer: fokus kembali ke tombol pembuka setelah ditutup', pg.evaluate("document.activeElement&&document.activeElement.getAttribute('data-id')==='pdf-tools'"), pg.evaluate("document.activeElement&&(document.activeElement.outerHTML||'').slice(0,80)"))
+        ctx.close()
+        # 5. prefers-reduced-motion: tidak ada animasi/transisi berjalan
+        ctx = b.new_context(viewport={'width': 420, 'height': 900}, reduced_motion='reduce'); pg = ctx.new_page(); bad = []
+        for path in ['index.html'] + [f'tools/{h}.html' for h in HUB] + ['tools/pdf-tools.html', 'tools/image-tools.html', 'tools/video-tools.html']:
+            pg.goto(B + path); pg.wait_for_timeout(500)
+            n = pg.evaluate("""()=>{let n=0;for(const e of document.querySelectorAll('body *')){const c=getComputedStyle(e);const dur=s=>s.split(',').some(x=>parseFloat(x)>0.05*(x.includes('ms')?0.001:1)&&!/^0(\\.0+)?m?s$/.test(x.trim()));if(c.animationName!=='none'&&dur(c.animationDuration)&&c.animationIterationCount!=='0')n++}return n}""")
+            if n: bad.append((path, n))
+        check('prefers-reduced-motion: tidak ada animasi CSS aktif di semua halaman', not bad, bad); ctx.close()
+        # 6. indikator fokus terlihat
+        ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page(); bad = []
+        for path in ['index.html', 'tools/utility-tools.html', 'tools/pdf-tools.html']:
+            pg.goto(B + path); pg.wait_for_timeout(500); pg.keyboard.press('Tab'); pg.keyboard.press('Tab')
+            vis = pg.evaluate("(()=>{const e=document.activeElement;if(!e||e===document.body)return false;const c=getComputedStyle(e);return (c.outlineStyle!=='none'&&parseFloat(c.outlineWidth)>0)||c.boxShadow!=='none'||c.borderColor!==''})()")
+            if not vis: bad.append(path)
+        check('fokus keyboard memiliki indikator visual', not bad, bad); ctx.close(); b.close()
+
+TESTS = {'ui': t_ui, 'pwa': t_pwa, 'panel': t_panel, 'a11y': t_a11y}
+
+def main():
+    for n in [a for a in sys.argv[1:] if a in TESTS] or list(TESTS):
+        print(f'\n=== {n} ===' ); TESTS[n]()
+    print(f'\n{len(fails)} gagal' if fails else '\nSemua tes lulus'); sys.exit(1 if fails else 0)
+
+if __name__ == '__main__': main()

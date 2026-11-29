@@ -1,13 +1,18 @@
 # Changelog
 
-Format: tanggal (WIB) · ringkasan. Versi di kaki beranda = judul `## YYYY-MM-DD` teratas. Versi cache PWA otomatis berubah setiap `python3 build/build.py` (hash isi situs).
+Format: tanggal (WIB) · ringkasan. Versi di kaki beranda = judul `## YYYY-MM-DD` teratas. Versi cache PWA otomatis berubah setiap `python3 build/build.py` (hash isi situs dan logika `sw.js`). Entri lama menyebut jalur/berkas sebelum penggabungan.
 
 ## 2026-11-29
 ### Diperbaiki
 - **Alat (mis. PDF Tools) hanya menampilkan ikon halaman rusak di penampil.** Hosting Cloudflare Workers mengalihkan `/tools/x.html` ke `/tools/x`; service worker meneruskan respons hasil pengalihan itu ke navigasi iframe, yang ditolak browser. `sw.js` kini membuat ulang respons tanpa tanda pengalihan (juga untuk pra-cache dan cache offline). Tes lokal tidak menangkapnya karena server uji tidak mengalihkan; `tests/pwa_update.py` kini meniru pengalihan itu dan memeriksa iframe.
 - Versi cache PWA kini ikut berubah saat logika `sw.js` berubah (sebelumnya hanya saat halaman/aset berubah).
 ### Dirapikan
-- Dokumentasi digabung: `README.md` singkat (paket Termux, API), `CONTRIBUTING.md` memuat build, tes, CI, dan uji manual. `bot/README.md`, `build/README.md`, `docs/CI.md`, `docs/TESTING.md`, dan template PR dihapus.
+- Jumlah berkas dan folder dipangkas, perilaku tidak berubah (hasil build identik; tes `ui`, `pwa`, `panel`, `a11y` dan tes bot lulus):
+  - `icons/` + `media/` → `assets/`.
+  - `build/`: 26 berkas → `build.py` (sudah memuat skins dan katalog; `build.py catalog`), `data.json`, `src.js`, `src.css`, `vendor.js`.
+  - `tests/` → `build/test.py` (satu berkas: `python3 build/test.py [ui|pwa|panel|a11y]`) + `build/sample.webm`; `axe-core` pindah ke devDependencies `bot/`.
+  - `bot/src/*` + `bot/test/*` → `bot/bot.js` dan `bot/test.js`; `Dockerfile`, `termux.sh`, `.env.example`, `bot/.gitignore` dihapus (isinya masuk README / `.gitignore`).
+  - `README.md` memuat panduan, Termux, pengaturan, build/tes, keamanan, dan pihak ketiga; `CONTRIBUTING.md`, `SECURITY.md`, `THIRD_PARTY_NOTICES.md`, `docs/` dihapus. Templat CI (`docs/ci.yml`) dihapus; perintah tesnya ada di README.
 ### Ditambah
 - `LICENSE` (MIT untuk kode), `THIRD_PARTY_NOTICES.md`, `SECURITY.md`, `CONTRIBUTING.md`.
 - Indikator versi di kaki beranda (tautan ke changelog; tooltip menampilkan versi cache).

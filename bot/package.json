@@ -2,12 +2,11 @@
   "name": "shin-wa-bot",
   "version": "1.0.0",
   "description": "Bot WhatsApp dengan panel kendali web (terhubung ke index.html)",
-  "main": "src/index.js",
+  "main": "bot.js",
   "private": true,
   "scripts": {
-    "start": "node src/index.js",
-    "test": "node --test test/bot.test.js test/tools.test.js",
-    "termux": "bash termux.sh"
+    "start": "node bot.js",
+    "test": "node --test test.js"
   },
   "engines": {
     "node": ">=20"
@@ -21,5 +20,8 @@
   },
   "optionalDependencies": {
     "sharp": "^0.34.0"
+  },
+  "devDependencies": {
+    "axe-core": "4.10.2"
   }
 }
