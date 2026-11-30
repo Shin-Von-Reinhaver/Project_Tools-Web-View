@@ -1,6 +1,6 @@
 /* Service worker: membuat semua alat bisa dibuka offline. VERSION diisi otomatis oleh build/build.py (hash isi situs).
    Pra-cache memakai cache:'reload' dan halaman HTML 'no-cache' agar header Cache-Control hosting (mis. GitHub Pages max-age=600) tidak menahan pembaruan. */
-const VERSION='shin-tools-0478ecab';
+const VERSION='shin-tools-97ca50ff';
 const CORE=['./','index.html','manifest.webmanifest','assets/icon-192.png','assets/icon-512.png','assets/icon.svg','assets/maskable-512.png','assets/apple-touch-icon.png','assets/images.jpeg',
  'tools/pdf-tools.html','tools/image-tools.html','tools/video-tools.html','tools/audio-tools.html','tools/utility-tools.html','tools/dev-tools.html','tools/qr-tools.html','tools/text-tools.html'];
 /* Hosting bergaya Cloudflare Workers mengalihkan /tools/x.html ke /tools/x. Respons hasil pengalihan DITOLAK browser bila dipakai untuk navigasi
