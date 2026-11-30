@@ -204,7 +204,7 @@ h1{font-size:clamp(1.4rem,4.2vw,2rem);font-weight:800;letter-spacing:-.03em;line
 
 /* ===== Polish: kartu aplikasi & panel connector ===== */
 .card{padding:20px;gap:14px}
-.ctop{align-items:center;gap:14px}
+.ctop{align-items:flex-start;gap:14px}
 .card h3{font-size:1.1rem}
 .feats{gap:6px}
 .acts{grid-template-columns:1fr 1fr 46px;gap:10px}
@@ -580,6 +580,9 @@ const TOOLS=[
   desc:{id:'Penghitung kata, ubah huruf, rapikan baris, cari dan ganti, teks gaya, terbilang, tabel, dan Markdown.',en:'Word counter, change case, clean up lines, find and replace, fancy text, number words, tables, and Markdown.'},
   feats:{id:['Hitung kata','Ubah huruf','Rapikan baris','Teks gaya','Terbilang','Tabel','Markdown','Tes ngetik'],en:['Word count','Change case','Clean lines','Fancy text','Number words','Tables','Markdown','Typing test']}}
 ];
+/* judul kartu mengikuti bahasa (sama dengan judul halaman alat) */
+const TITLE_EN={'utility-tools':'Daily Utilities','qr-tools':'QR & Codes','text-tools':'Text Tools'};
+TOOLS.forEach(x=>{const idTitle=x.title;Object.defineProperty(x,'title',{enumerable:true,get(){return lang==='en'&&TITLE_EN[x.id]?TITLE_EN[x.id]:idTitle}})});
 const T={
  id:{bio:'Koleksi aplikasi web mandiri, utilitas praktis, dan kode sumber HTML terbuka yang siap dipakai langsung dari browser.',sectionLabel:'Daftar Aplikasi & Kode',stat2:'Diproses di perangkat',stat3:'Tanpa instal',search:'Cari aplikasi…',codeSearch:'Cari di kode…',empty:'Tidak ada aplikasi yang cocok.',foot:'Semua alat berjalan di browser Anda. Berkas tidak diunggah ke server.',all:'Semua',pdf:'PDF',image:'Gambar',video:'Video',audio:'Audio',utility:'Utilitas',dev:'Dev',qr:'QR',text:'Teks',recent:'Terakhir dibuka',offline:'Mode offline',nowOffline:'Anda offline. Alat yang sudah dimuat tetap bisa dipakai.',nowOnline:'Kembali online.',gsTitle:'Cari semua alat',gsPh:'Cari alat, mis. “potong audio”, “json”…',gsEmpty:'Tidak ada alat yang cocok.',gsApps:'Aplikasi',gsTools:'Alat',gsHint:'Ketik untuk mencari di semua aplikasi.',
   open:'Buka',code:'Kode',download:'Unduh',newTab:'Tab baru',btnPreview:'Tampilan',btnCode:'Kode HTML',btnDownload:'Unduh HTML',btnClose:'Tutup',reload:'Muat ulang',fullscreen:'Layar penuh',theme:'Ganti tema',copy:'Salin',wrap:'Bungkus',
