@@ -271,6 +271,29 @@ process.env.PREFIX = '.';
 process.env.DATA_DIR = os.tmpdir() + '/wabot-tools-data-' + process.pid;
 const db = load('db');
 const tools = load('tools');
+test('perintah zakat, thr, pph21, emas, bensin, zona', async () => {
+  assert.match(tools.zakat(['penghasilan', '12jt', '1,5jt']), /Wajib zakat: \*Rp 300\.000\*/);
+  assert.match(tools.zakat(['penghasilan', '10jt', '1,5jt']), /Belum wajib/);
+  assert.match(tools.zakat(['maal', '150jt', '1,5jt']), /Rp 3\.750\.000/);
+  assert.match(tools.zakat(['emas', '100', '1,5jt']), /Wajib zakat/);
+  assert.throws(() => tools.zakat(['penghasilan', '12jt']), /Contoh: zakat/);
+  assert.throws(() => tools.zakat(['x', '1', '1jt']), /Jenis zakat/);
+  assert.match(tools.thr(['8jt']), /THR: Rp 8\.000\.000/);
+  assert.match(tools.thr(['8jt', '6']), /THR: Rp 4\.000\.000/);
+  assert.match(tools.thr(['8jt', '0']), /Rp 0/);
+  const p = tools.pph21(['10jt', 'tk0']);
+  assert.match(p, /PPh 21: Rp 3\.000\.000\/tahun/); assert.match(p, /Rp 250\.000\/bulan/);
+  assert.throws(() => tools.pph21(['10jt', 'zz']), /Status PTKP/);
+  assert.match(tools.emas(['10', '1,5jt']), /Rp 15\.000\.000/); assert.match(tools.emas(['10', '1,5jt', '18']), /Rp 11\.250\.000/);
+  assert.throws(() => tools.emas(['10', '1,5jt', '30']), /Karat/);
+  assert.match(tools.bensin(['120', '12', '10rb']), /Total: Rp 100\.000/);
+  const b = tools.bensin(['120', '12', '10rb', 'pp', '4', '50rb']); assert.match(b, /Total: Rp 250\.000/); assert.match(b, /Per orang \(4\): Rp 62\.500/);
+  assert.throws(() => tools.bensin(['120', '0', '10rb']), /lebih dari 0/);
+  const z = tools.zona(['12:00', 'wib', '2026-12-01']);
+  assert.match(z, /WITA · Makassar: .*13\.00/); assert.match(z, /WIT · Jayapura: .*14\.00/); assert.match(z, /London: .*05\.00/); assert.match(z, /New York: .*00\.00/); assert.match(z, /UTC\+7/);
+  assert.match(tools.zona(['19:30', 'london', '2026-07-01']), /WIB · Jakarta: .*01\.30/);
+  assert.throws(() => tools.zona(['25:00', 'wib']), /Contoh: zona/); assert.throws(() => tools.zona(['12:00', 'mars']), /Zona tidak dikenal/);
+});
 const media = load('media');
 const commands = load('commands');
 const menu = load('menu');
@@ -435,6 +458,11 @@ test('webapi: galat dari API, jaringan putus, dan waktu habis menjadi pesan yang
   await withFetch(() => T('<html>', 502), async () => { await assert.rejects(webapi.short('https://a.id'), /API web gagal \(502\)/); });
   await withFetch(() => { throw new TypeError('fetch failed'); }, async () => { await assert.rejects(webapi.rates(), /tidak bisa dihubungi/); });
   await withFetch(() => { const e = new Error('x'); e.name = 'AbortError'; throw e; }, async () => { await assert.rejects(webapi.rates(), /waktu habis/); });
+});
+test('perintah bot zakat, thr, pph21, emas, bensin, zona terdaftar', async () => {
+  assert.match(await run('.zakat penghasilan 12jt 1,5jt'), /Zakat penghasilan/); assert.match(await run('.thr 8jt 6'), /4\.000\.000/);
+  assert.match(await run('.pph21 10jt tk0'), /3\.000\.000/); assert.match(await run('.emas 10 1,5jt'), /15\.000\.000/);
+  assert.match(await run('.bensin 120 12 10rb'), /100\.000/); assert.match(await run('.zona 12:00 wib 2026-12-01'), /WITA/);
 });
 test('perintah tourl: unggah media, tautan sementara, dan tanpa media', async () => {
   await withFetch(() => J({ ok: true, url: 'https://litter.catbox.moe/x.png' }), async (calls) => {

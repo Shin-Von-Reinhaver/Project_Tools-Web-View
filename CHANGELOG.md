@@ -5,6 +5,7 @@
 - Ditambah (Utilitas): Zakat, THR & PPh 21, Kalkulator emas, Biaya perjalanan, Catatan cepat, Kompas & waterpass, Zona waktu.
 - Ditambah (PDF Tools): Kunci PDF dengan kata sandi (AES), bisa melarang salin, ubah, atau cetak.
 - Katalog pencarian: 139 → 147 alat.
+- Bot WhatsApp: 6 perintah baru padanan alat Utilitas (`.zakat`, `.thr`, `.pph21`, `.emas`, `.bensin`, `.zona`).
 
 ## 2026-11-29
 - API situs (`worker.mjs`, Cloudflare Workers): `/api`, `/api/upload`, `/api/short`, `/api/kurs`. Bot memakainya untuk `.tourl`, `.pendek`, `.kurs`.

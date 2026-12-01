@@ -663,8 +663,82 @@ function wifiString(args) {
   return `WIFI:T:${enc};S:${esc(ssid)};${enc === 'nopass' ? '' : 'P:' + esc(pass) + ';'};`;
 }
 
+/* ---- Zakat, THR, PPh 21, emas, bensin, zona waktu (padanan alat Utilitas web) ---- */
+const PTKP = { 'TK/0': 54e6, 'TK/1': 58.5e6, 'TK/2': 63e6, 'TK/3': 67.5e6, 'K/0': 58.5e6, 'K/1': 63e6, 'K/2': 67.5e6, 'K/3': 72e6 };
+function pph21Tahun(pkp) { let r = pkp, t = 0; for (const [w, rt] of [[60e6, .05], [190e6, .15], [250e6, .25], [4.5e9, .30], [Infinity, .35]]) { const x = Math.min(r, w); if (x <= 0) break; t += x * rt; r -= x; } return t; }
+function zakat(args) {
+  const usage = 'Contoh: zakat penghasilan 12jt 1,5jt · zakat maal 150jt 1,5jt · zakat emas 100 1,5jt (jenis, jumlah, harga emas per gram)';
+  if (args.length < 3) fail(usage);
+  const jenis = String(args[0]).toLowerCase(), harga = parseAmount(args[2]);
+  if (!(harga > 0)) fail('Harga emas per gram harus lebih dari 0. ' + usage);
+  const nisab = 85 * harga, head = `🕌 *Zakat ${jenis}*\nNisab 85 g emas: ${rp(nisab)}`;
+  const note = '\n_Perkiraan umum (tarif 2,5%). Untuk kepastian, tanya BAZNAS atau lembaga amil zakat._';
+  if (/^(penghasilan|profesi|gaji)$/.test(jenis)) {
+    const t = parseAmount(args[1]), ok = t >= nisab / 12;
+    return `${head} (${rp(nisab / 12)}/bulan)\nPenghasilan: ${rp(t)}/bulan\n${ok ? `✅ Wajib zakat: *${rp(t * 0.025)}*/bulan` : '❎ Belum wajib (di bawah nisab)'}${note}`;
+  }
+  if (/^(maal|harta|tabungan)$/.test(jenis)) {
+    const t = parseAmount(args[1]), ok = t >= nisab;
+    return `${head}\nHarta bersih: ${rp(t)}\n${ok ? `✅ Wajib zakat (jika sudah setahun): *${rp(t * 0.025)}*` : '❎ Belum wajib (di bawah nisab)'}${note}`;
+  }
+  if (/^emas$/.test(jenis)) {
+    const g = parseNum(args[1]), ok = g >= 85;
+    return `${head}\nEmas disimpan: ${nf(g, 2)} g (${rp(g * harga)})\n${ok ? `✅ Wajib zakat (jika sudah setahun): *${rp(g * harga * 0.025)}* (${nf(g * 0.025, 3)} g)` : '❎ Belum wajib (di bawah 85 g)'}${note}`;
+  }
+  fail('Jenis zakat: penghasilan, maal, atau emas. ' + usage);
+}
+function thr(args) {
+  if (args.length < 1) fail('Contoh: thr 8jt 6 (gaji + tunjangan tetap per bulan, masa kerja dalam bulan; kosong = 12)');
+  const g = parseAmount(args[0]), m = args[1] ? Math.floor(parseNum(args[1])) : 12;
+  const v = m >= 12 ? g : m >= 1 ? g * m / 12 : 0;
+  return `🎁 *THR*\nGaji: ${rp(g)} · masa kerja ${m} bulan\n💰 *THR: ${rp(v)}*\n${m >= 12 ? '12 bulan atau lebih: 1× gaji' : m >= 1 ? '1–11 bulan: proporsional (masa kerja ÷ 12)' : 'Kurang dari 1 bulan: belum berhak'}`;
+}
+function pph21(args) {
+  if (args.length < 1) fail('Contoh: pph21 10jt tk0 0 0 (gaji+tunjangan/bulan, status tk0-tk3/k0-k3, bonus setahun, iuran pensiun+JHT/bulan)');
+  const gaji = parseAmount(args[0]), sm = /^(tk|k)\/?([0-3])$/i.exec(String(args[1] || 'tk0'));
+  if (!sm) fail('Status PTKP: tk0–tk3 atau k0–k3');
+  const st = sm[1].toUpperCase() + '/' + sm[2], bonus = args[2] ? parseAmount(args[2]) : 0, iuran = args[3] ? parseAmount(args[3]) : 0;
+  const bruto = gaji * 12 + bonus, bj = Math.min(bruto * 0.05, 6e6), neto = Math.max(0, bruto - bj - iuran * 12), pt = PTKP[st];
+  const pkp = Math.max(0, Math.floor((neto - pt) / 1000) * 1000), pj = pph21Tahun(pkp);
+  return `🧾 *PPh 21 setahun (perkiraan)* · ${st}\nBruto: ${rp(bruto)}\nBiaya jabatan: ${rp(bj)}\nNeto: ${rp(neto)} · PTKP: ${rp(pt)}\nPKP: ${rp(pkp)}\n💰 *PPh 21: ${rp(pj)}/tahun* (rata-rata ${rp(pj / 12)}/bulan)\n_Tarif progresif tahunan untuk pegawai tetap. Potongan slip gaji memakai TER, jadi bisa berbeda._`;
+}
+function emas(args) {
+  if (args.length < 2) fail('Contoh: emas 10 1,5jt 22 (gram, harga emas 24K per gram, karat opsional)');
+  const g = parseNum(args[0]), p = parseAmount(args[1]), k = args[2] ? parseNum(args[2]) : 24;
+  if (!(k > 0 && k <= 24)) fail('Karat 1–24');
+  const v = g * p * k / 24;
+  return `🥇 *Emas ${nf(g, 2)} g · ${k}K*\nKadar murni: ${nf(k / 24 * 100, 1)}%\nSetara 24K: ${nf(g * k / 24, 3)} g\n💰 *Nilai taksiran: ${rp(v)}*\n_Harga berubah tiap hari, pakai harga terbaru._`;
+}
+function bensin(args) {
+  if (args.length < 3) fail('Contoh: bensin 120 12 10rb pp 4 50rb (jarak km, km per liter, harga BBM/liter, pp = pulang-pergi, jumlah orang, tol/parkir)');
+  const rest = args.slice(3), pp = rest.some((a) => /^(pp|pulangpergi)$/i.test(a)), nums = rest.filter((a) => !/^(pp|pulangpergi)$/i.test(a));
+  const km = parseNum(args[0]) * (pp ? 2 : 1), kpl = parseNum(args[1]), harga = parseAmount(args[2]);
+  if (!(kpl > 0)) fail('Konsumsi km per liter harus lebih dari 0');
+  const org = nums[0] ? Math.max(1, Math.floor(parseNum(nums[0]))) : 1, ekstra = nums[1] ? parseAmount(nums[1]) : 0;
+  const L = km / kpl, bbm = L * harga, tot = bbm + ekstra;
+  return `⛽ *Biaya perjalanan*${pp ? ' (pulang-pergi)' : ''}\nJarak: ${nf(km, 1)} km · BBM: ${nf(L, 2)} L\nBiaya BBM: ${rp(bbm)}${ekstra ? `\nTol/parkir: ${rp(ekstra)}` : ''}\n💰 *Total: ${rp(tot)}*${org > 1 ? `\n👤 Per orang (${org}): ${rp(tot / org)}` : ''}`;
+}
+const ZONA = { wib: ['Asia/Jakarta', 'WIB · Jakarta'], wita: ['Asia/Makassar', 'WITA · Makassar'], wit: ['Asia/Jayapura', 'WIT · Jayapura'], mekah: ['Asia/Riyadh', 'Mekah / Riyadh'], dubai: ['Asia/Dubai', 'Dubai'], singapura: ['Asia/Singapore', 'Singapura'], tokyo: ['Asia/Tokyo', 'Tokyo'], seoul: ['Asia/Seoul', 'Seoul'], beijing: ['Asia/Shanghai', 'Beijing'], sydney: ['Australia/Sydney', 'Sydney'], istanbul: ['Europe/Istanbul', 'Istanbul'], paris: ['Europe/Paris', 'Paris / Berlin'], london: ['Europe/London', 'London'], newyork: ['America/New_York', 'New York'], la: ['America/Los_Angeles', 'Los Angeles'], utc: ['UTC', 'UTC'] };
+function zonaOff(tz, ms) { const g = {}; new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(ms)).forEach((q) => { g[q.type] = +q.value; }); return Date.UTC(g.year, g.month - 1, g.day, g.hour, g.minute, g.second) - Math.floor(ms / 1000) * 1000; }
+function zona(args) {
+  const usage = 'Contoh: zona 12:00 wib · zona 19:30 london 2026-12-25 (jam, zona asal, tanggal opsional). Zona: ' + Object.keys(ZONA).join(', ');
+  const tm = /^(\d{1,2})[:.](\d{2})$/.exec(String(args[0] || ''));
+  if (!tm || +tm[1] > 23 || +tm[2] > 59) fail(usage);
+  const from = ZONA[String(args[1] || 'wib').toLowerCase().replace(/[^a-z]/g, '')];
+  if (!from) fail('Zona tidak dikenal. ' + usage);
+  let y, mo, d;
+  if (args[2]) { const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(args[2]); if (!dm) fail('Tanggal format 2026-12-25'); [y, mo, d] = [+dm[1], +dm[2], +dm[3]]; }
+  else { const g = {}; new Intl.DateTimeFormat('en-CA', { timeZone: from[0], year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date()).forEach((q) => { g[q.type] = +q.value; }); [y, mo, d] = [g.year, g.month, g.day]; }
+  const base = Date.UTC(y, mo - 1, d, +tm[1], +tm[2]); let u = base; for (let i = 0; i < 3; i++) u = base - zonaOff(from[0], u);
+  const lines = Object.values(ZONA).map(([tz, nama]) => {
+    const t = new Intl.DateTimeFormat('id-ID', { timeZone: tz, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(u));
+    const m = Math.round(zonaOff(tz, u) / 6e4), a = Math.abs(m);
+    return `${tz === from[0] ? '👉' : '•'} ${nama}: ${t} (UTC${m < 0 ? '−' : '+'}${Math.floor(a / 60)}${a % 60 ? ':' + String(a % 60).padStart(2, '0') : ''})`;
+  });
+  return `🌍 *Zona waktu*\n${lines.join('\n')}`;
+}
 module.exports = { nf, rp, parseAmount, calc, fmtCalc, convert, persen, diskon, margin, cicilan, tabungan, bagi, bmi, sandi, parseDate, selisih, umur, tanggalTambah, wetonCmd, weton, tim, acak, terbilang, terbilangID, romawi, toRoman, fromRoman,
-  huruf, CASES, hitungKata, gaya, STYLES, rapikan, json, base64, hash, uuid, ulid, uuid7, jwt, waktu, url, warna, parseColor, encode, regex, cron, kurs, kursHitung, waLink, wifiString, splitList, FX0, U };
+  zakat, thr, pph21, emas, bensin, zona, huruf, CASES, hitungKata, gaya, STYLES, rapikan, json, base64, hash, uuid, ulid, uuid7, jwt, waktu, url, warna, parseColor, encode, regex, cron, kurs, kursHitung, waLink, wifiString, splitList, FX0, U };
 };
 
 /* ======================= media ======================= */
@@ -1442,6 +1516,12 @@ const registry = [
   { name: 'cicilan', aliases: ['kpr'], category: 'Utilitas', desc: 'Cicilan KPR/kredit: pinjaman, bunga %/thn, bulan [flat]', usage: 'cicilan 300jt 9 120', run: T((ctx) => tools.cicilan(ctx.args)) },
   { name: 'tabungan', category: 'Utilitas', desc: 'Hasil tabungan berbunga: awal, bulanan, bunga %/thn, tahun', usage: 'tabungan 10jt 1jt 6 10', run: T((ctx) => tools.tabungan(ctx.args)) },
   { name: 'bagi', aliases: ['patungan', 'split'], category: 'Utilitas', desc: 'Bagi tagihan: subtotal, orang, service %, pajak %, tip %', usage: 'bagi 450rb 4 5 10', run: T((ctx) => tools.bagi(ctx.args)) },
+  { name: 'zakat', category: 'Utilitas', desc: 'Zakat penghasilan / maal / emas dengan nisab 85 g emas', usage: 'zakat penghasilan 12jt 1,5jt', run: T((ctx) => tools.zakat(ctx.args)) },
+  { name: 'thr', category: 'Utilitas', desc: 'THR menurut gaji dan masa kerja (proporsional bila < 12 bulan)', usage: 'thr 8jt 6', run: T((ctx) => tools.thr(ctx.args)) },
+  { name: 'pph21', aliases: ['pajakgaji'], category: 'Utilitas', desc: 'Perkiraan PPh 21 setahun: gaji/bulan, status PTKP, bonus, iuran', usage: 'pph21 10jt tk0', run: T((ctx) => tools.pph21(ctx.args)) },
+  { name: 'emas', category: 'Utilitas', desc: 'Nilai emas dari gram, harga 24K, dan karat', usage: 'emas 10 1,5jt 22', run: T((ctx) => tools.emas(ctx.args)) },
+  { name: 'bensin', aliases: ['bbm', 'perjalanan'], category: 'Utilitas', desc: 'Biaya BBM dan patungan perjalanan: km, km/L, harga, pp, orang, tol', usage: 'bensin 120 12 10rb pp 4 50rb', run: T((ctx) => tools.bensin(ctx.args)) },
+  { name: 'zona', aliases: ['timezone', 'jam'], category: 'Utilitas', desc: 'Ubah jam antar zona waktu (WIB, WITA, WIT, London, dll.)', usage: 'zona 12:00 wib', run: T((ctx) => tools.zona(ctx.args)) },
   { name: 'bmi', category: 'Utilitas', desc: 'BMI, berat sehat, BMR, kalori: tinggi cm, berat kg, umur, p/w', usage: 'bmi 165 60 25 p', run: T((ctx) => tools.bmi(ctx.args)) },
   { name: 'sandi', aliases: ['password', 'pass'], category: 'Utilitas', desc: 'Buat kata sandi / PIN / frasa acak yang aman', usage: 'sandi [panjang] [pin|frasa]', run: T((ctx) => tools.sandi(ctx.args)) },
   { name: 'umur', aliases: ['usia'], category: 'Utilitas', desc: 'Hitung umur, hari ke ulang tahun, dan weton', usage: 'umur 2000-01-31', run: T((ctx) => tools.umur(ctx.args)) },
