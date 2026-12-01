@@ -4,8 +4,10 @@
 - Ditambah: tampilan profil. Ketuk foto profil di beranda untuk melihat statistik, alat terakhir dibuka, pintasan tema dan bahasa, ekspor/impor/hapus data tersimpan, dan tautan GitHub.
 - Ditambah (Utilitas): Zakat, THR & PPh 21, Kalkulator emas, Biaya perjalanan, Catatan cepat, Kompas & waterpass, Zona waktu.
 - Ditambah (PDF Tools): Kunci PDF dengan kata sandi (AES), bisa melarang salin, ubah, atau cetak.
-- Katalog pencarian: 139 → 147 alat.
+- Katalog pencarian: 139 → 150 alat.
 - Bot WhatsApp: 6 perintah baru padanan alat Utilitas (`.zakat`, `.thr`, `.pph21`, `.emas`, `.bensin`, `.zona`).
+- Ditambah (Audio Tools): Teks ke suara dan Suara ke teks (memakai Web Speech API bawaan browser).
+- Ditambah (Video Tools): Rekam layar. Hasil bisa disimpan (WebM/MP4) atau langsung diedit dengan alat video lain.
 
 ## 2026-11-29
 - API situs (`worker.mjs`, Cloudflare Workers): `/api`, `/api/upload`, `/api/short`, `/api/kurs`. Bot memakainya untuk `.tourl`, `.pendek`, `.kurs`.

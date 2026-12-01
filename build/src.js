@@ -200,7 +200,8 @@ window.H={$:$,$$:$$,h:h,I:I,btn:btn,field:field,inl:inl,sel:sel,seg:seg,num:num,
 /*@@ app/audio-tools */
 (function(){
 const HP=(w,s,t)=>{const p=x=>x.split('||');return{w:p(w),s:s.map(p),t:t?p(t):null}};
-const {h,I,btn,field,inl,sel,seg,num,txt,box,row,stats,toast,copyBtn,out,bytes,tm,readFile,drop,save,result,busy,zip,debounce,_}=H;
+const {h,I,btn,field,inl,sel,seg,num,txt,area,box,row,stats,toast,copyBtn,out,bytes,tm,readFile,drop,save,result,busy,zip,debounce,_}=H;
+const lang=()=>KIT.P.lang==='id'?'id-ID':'en-US';
 const tick=()=>new Promise(r=>setTimeout(r));
 let AC=null;const ctx=()=>AC||(AC=new(window.AudioContext||window.webkitAudioContext)());
 const base=n=>n.replace(/\.[^.]+$/,'');
@@ -338,9 +339,48 @@ function tTone(st){let o=null,g=null;const f=h('input',{type:'range',min:20,max:
  go.onclick=()=>{if(o)return stop();const c=ctx();c.resume();o=c.createOscillator();g=c.createGain();o.type=wv.value;o.frequency.value=+f.value;g.gain.value=+vol.value;o.connect(g);g.connect(c.destination);o.start();go.lastChild.textContent=_('Berhenti','Stop')};
  f.oninput=()=>{fv.textContent=f.value+' Hz';o&&(o.frequency.value=+f.value)};vol.oninput=()=>g&&(g.gain.value=+vol.value);
  st.append(box(null,fv,f,wv,field(_('Volume','Volume'),vol),go,h('p',{class:'note'},_('Hati-hati dengan volume tinggi, terutama memakai earphone.','Careful with high volume, especially with headphones.'))));return stop}
+/* ---------- Teks ke suara ---------- */
+function tTts(st){if(!('speechSynthesis'in window)||typeof SpeechSynthesisUtterance==='undefined'){st.append(box(null,out(_('Browser ini belum mendukung suara pembaca teks.','This browser does not support text-to-speech.'),1)));return()=>{}}
+ const SS=window.speechSynthesis,ta=area('',{ph:_('Tulis atau tempel teks yang mau dibacakan…','Type or paste the text to read aloud…'),rows:6}),vs=h('select',{class:'inp'}),
+ rate=h('input',{type:'range',min:.5,max:2,step:.05,value:1}),pit=h('input',{type:'range',min:0,max:2,step:.1,value:1}),vol=h('input',{type:'range',min:0,max:1,step:.05,value:1}),
+ rv=h('span',{class:'note'},'1.00×'),pv=h('span',{class:'note'},'1.0'),stat=h('p',{class:'note'},''),go=btn(_('Bacakan','Speak'),{p:1,ic:'play'}),ps=btn(_('Jeda','Pause'),{ic:'pause',s:1}),sp=btn(_('Berhenti','Stop'),{ic:'stop',s:1});
+ let V=[],q=[],gen=0,paused=0;
+ const loadV=()=>{V=SS.getVoices()||[];const lg=(lang()||'id').slice(0,2),pr=V.map((v,i)=>i).sort((a,b)=>(V[b].lang.slice(0,2)===lg)-(V[a].lang.slice(0,2)===lg)||a-b);
+  const keep=vs.value;vs.innerHTML='';if(!V.length){vs.append(h('option',{value:''},_('Suara bawaan perangkat','Device default voice')));return}
+  pr.forEach(i=>vs.append(h('option',{value:i},V[i].name+' · '+V[i].lang)));if(keep&&V[+keep])vs.value=keep};
+ loadV();if(SS.addEventListener)SS.addEventListener('voiceschanged',loadV);else SS.onvoiceschanged=loadV;
+ const chunks=t=>(t.match(/[^.!?\n]+[.!?\n]*/g)||[t]).flatMap(s=>s.length>180?(s.match(/.{1,180}(\s|$)/g)||[s]):[s]).map(s=>s.trim()).filter(Boolean);
+ const next=my=>{if(my!==gen)return;if(!q.length){stat.textContent='';go.lastChild.textContent=_('Bacakan','Speak');return}
+  const u=new SpeechSynthesisUtterance(q.shift()),v=V[+vs.value];if(v){u.voice=v;u.lang=v.lang}else u.lang=lang();u.rate=+rate.value;u.pitch=+pit.value;u.volume=+vol.value;
+  u.onend=()=>next(my);u.onerror=e=>{if(my!==gen)return;if(e&&(e.error==='canceled'||e.error==='interrupted'))return;stat.textContent=_('Gagal membacakan teks.','Could not read the text.');gen++};SS.speak(u)};
+ const stop=()=>{gen++;q=[];paused=0;try{SS.cancel()}catch(e){}stat.textContent='';go.lastChild.textContent=_('Bacakan','Speak')};
+ go.onclick=()=>{const t=ta.value.trim();if(!t)return toast(_('Tulis dulu teksnya','Enter some text first'),1);stop();q=chunks(t);const my=++gen;stat.textContent=_('Membacakan…','Speaking…');go.lastChild.textContent=_('Ulangi','Restart');next(my)};
+ ps.onclick=()=>{if(paused){SS.resume();paused=0;ps.lastChild.textContent=_('Jeda','Pause')}else{SS.pause();paused=1;ps.lastChild.textContent=_('Lanjut','Resume')}};sp.onclick=stop;
+ rate.oninput=()=>{rv.textContent=(+rate.value).toFixed(2)+'×'};pit.oninput=()=>{pv.textContent=(+pit.value).toFixed(1)};
+ st.append(box(null,ta,field(_('Suara','Voice'),vs),field(_('Kecepatan','Speed'),rate),rv,field(_('Nada','Pitch'),pit),pv,field(_('Volume','Volume'),vol),row(go,ps,sp),stat),
+  h('p',{class:'note'},_('Pilihan suara tergantung perangkat dan browser. Hasil tidak bisa disimpan sebagai berkas karena browser tidak memberi akses ke audionya.','Available voices depend on your device and browser. The result cannot be saved as a file because the browser does not expose the audio.')));return stop}
+/* ---------- Suara ke teks ---------- */
+function tStt(st){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){st.append(box(null,out(_('Browser ini belum mendukung pengenalan suara. Coba Chrome atau Edge.','This browser does not support speech recognition. Try Chrome or Edge.'),1)));return()=>{}}
+ const L=[['id-ID','Indonesia'],['en-US','English (US)'],['en-GB','English (UK)'],['ms-MY','Melayu'],['ar-SA','العربية'],['ja-JP','日本語'],['zh-CN','中文'],['ko-KR','한국어'],['es-ES','Español'],['fr-FR','Français'],['de-DE','Deutsch']],
+ lg=sel(L,lang()),ta=area('',{ph:_('Hasil ucapan muncul di sini. Boleh diedit.','Spoken text appears here. You can edit it.'),rows:8}),live=h('p',{class:'note',style:{minHeight:'1.4em',fontStyle:'italic'}}),msg=h('p',{class:'note'}),
+ go=btn(_('Mulai merekam','Start listening'),{p:1,ic:'mic'});let r=null,want=0;
+ const ui=on=>{go.lastChild.textContent=on?_('Berhenti','Stop'):_('Mulai merekam','Start listening')};
+ const begin=()=>{r=new SR();r.lang=lg.value;r.continuous=true;r.interimResults=true;
+  r.onresult=e=>{let it='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)ta.value+=(ta.value&&!/\s$/.test(ta.value)?' ':'')+t.trim();else it+=t}live.textContent=it};
+  r.onerror=e=>{const k=e&&e.error;if(k==='no-speech'||k==='aborted')return;want=0;msg.textContent=k==='not-allowed'||k==='service-not-allowed'?_('Izin mikrofon ditolak. Izinkan mikrofon di pengaturan browser.','Microphone permission denied. Allow the microphone in your browser settings.'):k==='network'?_('Butuh koneksi internet untuk mengenali suara.','Speech recognition needs an internet connection.'):_('Pengenalan suara gagal: ','Speech recognition failed: ')+k};
+  r.onend=()=>{live.textContent='';if(want){try{r.start()}catch(e){want=0;ui(0)}}else ui(0)};
+  try{r.start()}catch(e){want=0;ui(0);msg.textContent=String(e.message||e)}};
+ const stop=()=>{want=0;try{r&&r.abort()}catch(e){}live.textContent='';ui(0)};
+ go.onclick=()=>{if(want){want=0;try{r.stop()}catch(e){}ui(0);return}msg.textContent='';want=1;ui(1);begin()};
+ lg.addEventListener('change',()=>{if(want){stop()}});
+ st.append(box(null,field(_('Bahasa ucapan','Spoken language'),lg),go,live,ta,row(copyBtn(()=>ta.value),btn(_('Simpan .txt','Save .txt'),{ic:'download',s:1,on:()=>{if(!ta.value.trim())return toast(_('Belum ada teks','No text yet'),1);save(new Blob([ta.value],{type:'text/plain'}),'transkrip.txt')}}),btn(_('Bersihkan','Clear'),{ic:'trash',d:1,s:1,on:()=>{ta.value='';live.textContent=''}})),msg),
+  h('p',{class:'note'},_('Di Chrome dan Edge, suara dikirim ke layanan pengenalan suara milik browser, jadi butuh internet. Jangan dipakai untuk hal yang sangat rahasia.','In Chrome and Edge, audio is sent to the browser\'s speech service, so it needs internet. Do not use it for highly confidential content.')));return stop}
 const cats=[{id:'edit',n:()=>_('Potong & susun','Cut & arrange'),c:'var(--c1)'},{id:'fx',n:()=>_('Ubah & percantik','Convert & enhance'),c:'var(--c2)'},{id:'live',n:()=>_('Rekam & musik','Record & music'),c:'var(--c3)'},{id:'info',n:()=>_('Analisis','Analysis'),c:'var(--c5)'}];
 const T=(id,cat,ic,n,d,run,k)=>({id,cat,ic,n,d,run,k});
 const HELP={
+tts:HP('Bacakan teks dengan suara perangkat, bisa atur suara, kecepatan, dan nada.||Read text aloud with your device voices, with voice, speed and pitch controls.',['Tulis atau tempel teks.||Type or paste text.','Pilih suara, kecepatan, dan nada.||Pick a voice, speed and pitch.','Ketuk Bacakan.||Tap Speak.'],'Hasil tidak bisa disimpan sebagai berkas.||The result cannot be saved as a file.'),
+stt:HP('Ubah ucapan jadi teks lewat mikrofon, bisa diedit lalu disalin atau disimpan.||Turn speech into text with the mic, then edit, copy or save it.',['Pilih bahasa ucapan.||Pick the spoken language.','Ketuk Mulai merekam dan izinkan mikrofon.||Tap Start listening and allow the microphone.','Salin atau simpan hasilnya.||Copy or save the result.'],'Butuh internet dan browser Chrome atau Edge.||Needs internet and Chrome or Edge.'),
 trim:HP('Potong bagian audio, beri fade, lalu simpan sebagai MP3/WAV.||Cut a part of audio, add fades and save as MP3/WAV.',['Unggah berkas audio.||Upload an audio file.','Pilih bagian yang diambil dan atur fade.||Select the part to keep and set fades.','Simpan sebagai MP3 atau WAV.||Save as MP3 or WAV.'],null),
 merge:HP('Gabungkan beberapa lagu, bisa dengan crossfade.||Join several tracks, optionally with crossfade.',['Tambah beberapa berkas audio.||Add several audio files.','Atur urutan dan crossfade.||Set the order and crossfade.','Gabung lalu simpan.||Merge and save.'],null),
 split:HP('Pisah audio per durasi atau di bagian senyap, hasil ZIP.||Split audio by length or at silences, delivered as a ZIP.',['Unggah audio.||Upload audio.','Pilih mode per durasi atau di bagian senyap.||Pick by length or at silences.','Pisahkan dan unduh ZIP.||Split and download the ZIP.'],null),
@@ -367,6 +407,8 @@ H.start({help:HELP,title:'Audio Tools',icon:'music',cats,tag:()=>_('Edit audio l
  T('record','live','mic',['Perekam suara','Voice recorder'],['Rekam dengan mikrofon, ekspor MP3','Record with the mic, export MP3'],tRecord,'mic voice'),
  T('tuner','live','music',['Penala (tuner)','Tuner'],['Deteksi nada gitar/vokal dari mikrofon','Detect guitar/vocal pitch from the mic'],tTuner,'guitar pitch'),
  T('metro','live','timer',['Metronom','Metronome'],['BPM, birama, tap tempo','BPM, time signature, tap tempo'],tMetro,'bpm beat'),
+ T('tts','live','volume',['Teks ke suara','Text to speech'],['Bacakan teks dengan suara perangkat','Read text aloud with device voices'],tTts,'tts baca suara narator'),
+ T('stt','live','mic',['Suara ke teks','Speech to text'],['Ucapan jadi teks lewat mikrofon','Turn speech into text via the mic'],tStt,'dikte transkrip speech'),
  T('tone','live','wave',['Generator nada','Tone generator'],['Gelombang 20–2000 Hz','20–2000 Hz waveforms'],tTone,'frequency sine'),
  T('info','info','info',['Info audio & BPM','Audio info & BPM'],['Durasi, puncak, RMS, perkiraan BPM','Duration, peak, RMS, estimated BPM'],tInfo)]});
 })();
