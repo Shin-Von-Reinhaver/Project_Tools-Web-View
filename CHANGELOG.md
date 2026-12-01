@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01
+- Ditambah: tampilan profil. Ketuk foto profil di beranda untuk melihat statistik, alat terakhir dibuka, pintasan tema dan bahasa, ekspor/impor/hapus data tersimpan, dan tautan GitHub.
+- Ditambah (Utilitas): Zakat, THR & PPh 21, Kalkulator emas, Biaya perjalanan, Catatan cepat, Kompas & waterpass, Zona waktu.
+- Ditambah (PDF Tools): Kunci PDF dengan kata sandi (AES), bisa melarang salin, ubah, atau cetak.
+- Katalog pencarian: 139 → 147 alat.
+
 ## 2026-11-29
 - API situs (`worker.mjs`, Cloudflare Workers): `/api`, `/api/upload`, `/api/short`, `/api/kurs`. Bot memakainya untuk `.tourl`, `.pendek`, `.kurs`.
 - Perbaikan: alat (mis. PDF Tools) yang hanya menampilkan ikon halaman rusak di penampil; pembaruan PWA yang tertahan cache.
