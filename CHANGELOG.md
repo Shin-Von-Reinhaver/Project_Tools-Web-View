@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-02
+- Tombol bantuan (?) kini ada di setiap alat: dialog berisi ilustrasi contoh masukan → hasil, fungsi, dan langkah pakai. Ditambah ke 19 kartu Video Tools (sebelumnya tanpa (?)), 8 kartu aplikasi di beranda, serta dialog Audio, Dev, QR, Teks, dan Utilitas (64 alat). Contoh angka sudah dicocokkan dengan hasil alat sebenarnya.
+- Video Tools: (?) di panel alat kini membuka dialog bantuan yang sama; bantuan Rekam layar ditambahkan.
+- Perbaikan: warna per-alat (`--cc`) tidak pernah terpasang karena `style` objek tidak bisa menulis variabel CSS; kini memakai `setProperty`.
+- README disederhanakan dan diberi tangkapan layar asli (`docs/`, tidak ikut deploy).
 - API situs: variabel `ALLOWED_ORIGIN` membatasi CORS ke alamat situs (diisi di `wrangler.jsonc`); README menjelaskan cara membuat `API_KEY`.
 - Perbaikan keamanan (Teks → Markdown): tanda kutip pada teks gambar/tautan Markdown kini di-escape sehingga tidak bisa menyuntik atribut HTML (mis. `onerror`) di pratinjau dan berkas .html hasil unduhan.
 - Perbaikan: Worker hanya menangani `/api` dan `/api/*` (sebelumnya `/apixyz` ikut dianggap API).

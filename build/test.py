@@ -61,6 +61,12 @@ def t_ui():
             check(f'{app}: tombol tidak bersarang', pg.locator('.tc button, .tc [role=button], .tc a').count() == 0)
             pg.locator('.tcw > .hq').first.click(); check(f'{app}: dialog bantuan terbuka', pg.evaluate("document.querySelector('#hlp').open"))
             pg.keyboard.press('Escape'); check(f'{app}: Escape menutup dialog', not pg.evaluate("document.querySelector('#hlp').open"))
+            nh = pg.locator('.tcw > .hq').count(); miss = []
+            for i in range(nh):
+                pg.locator('.tcw > .hq').nth(i).click()
+                if not pg.evaluate("(()=>{const d=document.querySelector('#hlp');return !!d.querySelector('.hart code')&&d.querySelectorAll('ol li').length>=2&&d.scrollWidth<=d.clientWidth+1})()"): miss.append(i)
+                pg.keyboard.press('Escape')
+            check(f'{app}: tiap dialog bantuan memuat ilustrasi contoh dan langkah', not miss, miss)
             for i in range(n):
                 pg.locator('.tc').nth(i).click(); pg.wait_for_timeout(60)
                 if pg.locator('#stage .out.err').count() and 'stack' in pg.locator('#stage .out.err').first.inner_text().lower(): check(f'{app} alat {i} tanpa tumpukan galat', False)
@@ -68,14 +74,34 @@ def t_ui():
             check(f'{app}: tanpa galat JS', not errs, errs[:2]); errs.clear()
         for app in OLD:
             pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc'); check(f'{app}: terbuka tanpa galat JS', not errs, errs[:2]); errs.clear()
-        # 2. kotak bantuan Video Tools tidak boleh mengecil jadi lingkaran (bentrok kelas .hq)
-        ctx.close(); ctx = b.new_context(viewport={'width': 720, 'height': 900}); pg = ctx.new_page()
-        pg.goto(B + 'tools/video-tools.html'); pg.wait_for_selector('.tc')
+        # 2. Video Tools: tiap kartu punya (?) yang membuka dialog bantuan berilustrasi; (?) di panel alat membuka dialog yang sama
+        n = pg.locator('.tcw > .hq').count()
+        check('Video Tools: tiap kartu punya tombol bantuan', n == pg.locator('.tc').count() and n >= 19, (n, pg.locator('.tc').count()))
+        check('Video Tools: tombol bantuan tidak bersarang', pg.locator('.tc .hq, .tc button').count() == 0)
+        bad = []
+        for i in range(n):
+            pg.locator('.tcw > .hq').nth(i).click()
+            ok = pg.evaluate("(()=>{const d=document.querySelector('#hlp');return d.open&&!!d.querySelector('.hart')&&d.querySelectorAll('#hlS li').length>=2&&d.scrollWidth<=d.clientWidth+1})()")
+            if not ok: bad.append(i)
+            pg.keyboard.press('Escape')
+        check('Video Tools: dialog bantuan memuat ilustrasi, langkah, dan tidak meluap', not bad, bad)
+        pg.locator('.tcw > .hq').first.focus(); pg.keyboard.press('Enter')
+        check('Video Tools: tombol bantuan bisa dibuka dengan keyboard', pg.evaluate("document.querySelector('#hlp').open")); pg.keyboard.press('Escape')
         vid = os.path.join(ROOT, 'build', 'sample.webm')
         if os.path.exists(vid):
             pg.set_input_files('#fi', vid); pg.wait_for_timeout(1500); pg.evaluate("document.querySelectorAll('.tc')[0].click()"); pg.wait_for_timeout(300); pg.click('#hq')
-            w = pg.evaluate("document.querySelector('#pb .note').getBoundingClientRect().width"); check('Video Tools: kotak "Cara pakai" selebar panel', w > 300, w)
+            w = pg.evaluate("document.querySelector('#hlp').getBoundingClientRect().width"); check('Video Tools: (?) di panel alat membuka dialog bantuan', pg.evaluate("document.querySelector('#hlp').open") and w > 300, w)
         ctx.close()
+        # 2b. beranda: tiap kartu aplikasi punya (?) berlabel dan dialog bantuan berilustrasi
+        ctx.close(); ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); pg.goto(B + 'index.html'); pg.wait_for_timeout(700)
+        n = pg.locator('.card > .hq').count(); bad = []
+        for i in range(n):
+            q = pg.locator('.card > .hq').nth(i)
+            if not q.get_attribute('aria-label'): bad.append((i, 'label'))
+            q.click()
+            if not pg.evaluate("(()=>{const d=document.querySelector('#hlp');return d.open&&!!d.querySelector('.hart')})()"): bad.append((i, 'dialog'))
+            pg.keyboard.press('Escape')
+        check('Beranda: tiap kartu aplikasi punya (?) dengan dialog bantuan', n == 8 and not bad, (n, bad))
         # 3. preferensi rusak / pesan asing tidak merusak beranda
         ctx = b.new_context(); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(B + 'index.html'); pg.wait_for_timeout(500)

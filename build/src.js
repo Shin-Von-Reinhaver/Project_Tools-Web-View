@@ -94,7 +94,13 @@ function autoMount(){if(document.getElementById('kitBtn')||OPT.index)return;var 
  if(th){th.classList.add('kit-hide');mountButton(th.parentNode,th.nextSibling)}else{var hd=document.querySelector('header');if(hd)mountButton(hd)}}
 /* ---- PWA ---- */
 function registerSW(url){if(inFrame||!('serviceWorker' in navigator)||!/^https?:$/.test(location.protocol))return;try{navigator.serviceWorker.register(url).catch(function(){})}catch(e){}}
-var KIT=window.KIT={P:P,_:_,reg:reg,regLang:regLang,LANGS:LANGS,set:set,apply:apply,openSheet:openSheet,closeSheet:closeSheet,mountButton:mountButton,openCard:openCard,onchange:function(f){hooks.push(f)},translate:translateAll,registerSW:registerSW,onsearch:null,tr:function(s){return trStr(s)},inFrame:inFrame};
+/* ---- ilustrasi contoh masukan → hasil untuk dialog bantuan (?) di semua halaman ---- */
+var GL={text:'M4 7V4h16v3M9 20h6M12 4v16',file:'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6',num:'M4 9h16M4 15h16M10 3L8 21M16 3l-2 18',image:'M3 3h18v18H3zM8.5 10a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM21 15l-5-5L5 21',audio:'M9 18V5l12-2v13M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',video:'M2 5h14v14H2zM16 10l6-4v12l-6-4z',code:'M16 18l6-6-6-6M8 6l-6 6 6 6',key:'M15 7a4 4 0 1 1-3.5 6L3 21v-3l2-2h2v-2l4.5-4.5A4 4 0 0 1 15 7z',qr:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM20 14v7h-3M14 20h3',table:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',clock:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM12 6v6l4 2',check:'M20 6L9 17l-5-5',list:'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',wave:'M2 12h3l3-8 4 16 3-12 2 4h5',cam:'M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',money:'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6',link:'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',lock:'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4',globe:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20',palette:'M12 2a10 10 0 1 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 22 11c0-5-4.5-9-10-9z',user:'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',mic:'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3zM19 10v2a7 7 0 0 1-14 0v-2M12 19v3',scissors:'M6 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12',layers:'M12 2l10 5-10 5L2 7zM2 17l10 5 10-5M2 12l10 5 10-5',zip:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',gauge:'M12 14l4-4M3.3 17a10 10 0 1 1 17.4 0',compass:'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zM16 8l-2 6-6 2 2-6z',dice:'M3 3h18v18H3zM8 8h.01M16 8h.01M12 12h.01M8 16h.01M16 16h.01',heart:'M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z'};
+function xh(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+function aside(k,lab,txt,g){return'<div class="has has-'+k+'"><svg class="hag" viewBox="0 0 24 24" aria-hidden="true"><path d="'+(GL[g]||GL.file)+'"/></svg><small>'+xh(lab)+'</small><code data-notr>'+xh(txt)+'</code></div>'}
+/* art(masukan, hasil, ikonMasukan, ikonHasil): masukan/hasil = [teks ID, teks EN]; mengembalikan HTML <figure> yang sudah mengikuti bahasa aktif */
+function art(i,o,gi,go){var a=_(i[0],i[1]),b=_(o[0],o[1]);return'<figure class="hart" role="img" aria-label="'+xh(_('Contoh: ','Example: ')+a.replace(/\n/g,' ')+' → '+b.replace(/\n/g,' '))+'">'+aside('i',_('Masukan','Input'),a,gi)+'<svg class="haw" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>'+aside('o',_('Hasil','Result'),b,go)+'</figure>'}
+var KIT=window.KIT={P:P,_:_,art:art,reg:reg,regLang:regLang,LANGS:LANGS,set:set,apply:apply,openSheet:openSheet,closeSheet:closeSheet,mountButton:mountButton,openCard:openCard,onchange:function(f){hooks.push(f)},translate:translateAll,registerSW:registerSW,onsearch:null,tr:function(s){return trStr(s)},inFrame:inFrame};
 function boot(){/*@DICT*/apply();startObs();autoMount();if(inFrame){try{window.parent.postMessage({kit:'hello'},'*')}catch(e){}}
  var m=/[#&]t=([^&]+)/.exec(location.hash);if(m)openCard(decodeURIComponent(m[1]));if(OPT.sw)registerSW(OPT.sw)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
@@ -109,7 +115,7 @@ var ICONS={back:'M15 18l-6-6 6-6',search:'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM2
 function I(n){var s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','i');s.setAttribute('aria-hidden','true');s.innerHTML='<path d="'+(ICONS[n]||ICONS.info)+'"/>';return s}
 function add(e,kids){for(var i=0;i<kids.length;i++){var k=kids[i];if(k==null||k===false)continue;if(Array.isArray(k))add(e,k);else e.appendChild(k.nodeType?k:document.createTextNode(String(k)))}}
 function h(tag,p){var e=document.createElement(tag),kids=[].slice.call(arguments,2),late;if(p)for(var k in p){var v=p[k];if(v==null||v===false)continue;
- if(k==='class')e.className=v;else if(k==='style'&&typeof v==='object')Object.assign(e.style,v);else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);else if(k==='value'||k==='checked'){late=late||{};late[k]=v}else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v===true?'':v)}
+ if(k==='class')e.className=v;else if(k==='style'&&typeof v==='object'){for(var sk in v){if(sk.slice(0,2)==='--')e.style.setProperty(sk,v[sk]);else e.style[sk]=v[sk]}}else if(k.slice(0,2)==='on')e.addEventListener(k.slice(2),v);else if(k==='value'||k==='checked'){late=late||{};late[k]=v}else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v===true?'':v)}
  add(e,kids);if(late){if('value' in late)e.value=late.value;if('checked' in late)e.checked=!!late.checked}return e}
 function btn(label,o){o=o||{};var b=h('button',{type:'button',class:'btn'+(o.p?' p':'')+(o.s?' s':'')+(o.d?' d':'')+(o.w?' w':'')+(o.cls?' '+o.cls:''),title:o.title,disabled:o.dis,onclick:o.on,style:o.cc?{'--cc':o.cc}:null});if(o.ic)b.appendChild(I(o.ic));if(label)b.appendChild(h('span',null,label));return b}
 function field(label,ctl,cls){return h('label',{class:'f'+(cls?' '+cls:'')},h('span',null,label),ctl)}
@@ -163,9 +169,11 @@ function upl(ta){if(ta.dataset.upl||ta.dataset.noup||ta.readOnly||ta.disabled)re
  ta.addEventListener('drop',function(e){if(!has(e))return;e.preventDefault();ta.classList.remove('drag');loadTextFile(ta,e.dataTransfer.files[0])})}
 function decorate(root){$$('textarea',root).forEach(upl)}
 /* ---- bantuan (?) untuk setiap alat ---- */
-function helpDialog(app,t,canOpen,onOpen){var d=$('#hlp');if(!d){d=h('dialog',{id:'hlp'});document.body.appendChild(d);d.addEventListener('click',function(e){if(e.target===d)d.close()})}
+function helpDialog(app,t,canOpen,onOpen){var d=$('#hlp');if(!d){d=h('dialog',{id:'hlp','aria-labelledby':'hlpT'});document.body.appendChild(d);d.addEventListener('click',function(e){if(e.target===d)d.close()})}
  var hp=(app.help&&app.help[t.id])||{},w=hp.w||t.d,steps=hp.s&&hp.s.length?hp.s:[['Buka alat ini dari daftar.','Open this tool from the list.'],['Isi data atau pilih berkas, lalu lihat hasilnya.','Enter data or pick a file, then check the result.'],['Salin atau unduh hasilnya.','Copy or download the result.']];
- d.innerHTML='';d.append(h('div',{class:'hlI',style:{'--cc':t.c||'var(--ac)'}},I(t.ic)),h('h3',null,_(t.n[0],t.n[1])),h('p',{class:'mut'},_(w[0],w[1])),
+ var ex=app.ex&&app.ex[t.id];
+ d.innerHTML='';d.style.setProperty('--cc',t.c||'var(--ac)');d.append(h('div',{class:'hlI'},I(t.ic)),h('h3',{id:'hlpT'},_(t.n[0],t.n[1])),h('p',{class:'mut'},_(w[0],w[1])),
+  ex?h('div',{class:'hlA',html:KIT.art(ex[0],ex[1],ex[2],ex[3])}):null,
   h('ol',null,steps.map(function(x){return h('li',null,_(x[0],x[1]))})),
   hp.t?h('p',{class:'hltip'},_('Tips: ','Tip: ')+_(hp.t[0],hp.t[1])):null,
   h('div',{class:'row'},canOpen?btn(_('Buka alat','Open tool'),{p:1,on:function(){d.close();onOpen()}}):null,h('span',{class:'sp'}),btn(_('Tutup','Close'),{on:function(){d.close()}})));
@@ -194,11 +202,13 @@ function start(app){APPD=app;var tools=app.tools,cats=app.cats,filter='all',q=''
  KIT.onchange(function(){render();if(curTool){var t=curTool;$('#ttitle').textContent=_(t.n[0],t.n[1])}});
  render();var m=/^#tool=(.+)$/.exec(location.hash);if(m)openTool(decodeURIComponent(m[1]),true);
  window.HUB={open:openTool,render:render}}
-window.H={$:$,$$:$$,h:h,I:I,btn:btn,field:field,inl:inl,sel:sel,seg:seg,num:num,txt:txt,area:area,box:box,row:row,stats:stats,toast:toast,copy:copy,copyBtn:copyBtn,out:out,bytes:bytes,tm:tm,readFile:readFile,loadImg:loadImg,pick:pick,drop:drop,save:save,share:share,result:result,busy:busy,zip:zip,crc:crc,dataUrlToU8:dataUrlToU8,debounce:debounce,start:start,_:_,ICONS:ICONS};
+function X(i,o,a,b){var p=function(x){return String(x).split('||')};return[p(i),p(o),a,b]}
+window.H={X:X,$:$,$$:$$,h:h,I:I,btn:btn,field:field,inl:inl,sel:sel,seg:seg,num:num,txt:txt,area:area,box:box,row:row,stats:stats,toast:toast,copy:copy,copyBtn:copyBtn,out:out,bytes:bytes,tm:tm,readFile:readFile,loadImg:loadImg,pick:pick,drop:drop,save:save,share:share,result:result,busy:busy,zip:zip,crc:crc,dataUrlToU8:dataUrlToU8,debounce:debounce,start:start,_:_,ICONS:ICONS};
 })();
 
 /*@@ app/audio-tools */
 (function(){
+const X=H.X;
 const HP=(w,s,t)=>{const p=x=>x.split('||');return{w:p(w),s:s.map(p),t:t?p(t):null}};
 const {h,I,btn,field,inl,sel,seg,num,txt,area,box,row,stats,toast,copyBtn,out,bytes,tm,readFile,drop,save,result,busy,zip,debounce,_}=H;
 const lang=()=>KIT.P.lang==='id'?'id-ID':'en-US';
@@ -395,7 +405,23 @@ metro:HP('Metronom dengan BPM, birama, dan tap tempo.||Metronome with BPM, time 
 tone:HP('Generator nada gelombang 20–2000 Hz.||Tone generator for 20–2000 Hz waveforms.',['Pilih bentuk gelombang.||Pick a waveform.','Atur frekuensi.||Set the frequency.','Tekan putar; turunkan volume perangkat dulu.||Press play; lower your device volume first.'],null),
 info:HP('Lihat durasi, puncak, RMS, dan perkiraan BPM audio.||See duration, peak, RMS and estimated BPM of audio.',['Unggah audio.||Upload audio.','Tunggu analisis selesai.||Wait for the analysis.','Baca hasilnya.||Read the results.'],null)
 };
-H.start({help:HELP,title:'Audio Tools',icon:'music',cats,tag:()=>_('Edit audio langsung di browser. Berkas tidak diunggah ke server.','Edit audio right in your browser. Files are never uploaded.'),tools:[
+const EX={trim:X('Lagu 3:20, ambil 0:30–1:00||Track 3:20, keep 0:30–1:00','Berkas MP3 atau WAV berdurasi 0:30||An MP3 or WAV file lasting 0:30','audio','scissors'),
+merge:X('Lagu A + lagu B||Track A + track B','Satu berkas, bisa dengan crossfade||One file, optionally with a crossfade','audio','layers'),
+split:X('Rekaman 30 menit, potong tiap 5 menit||30-minute recording, cut every 5 minutes','ZIP berisi 6 berkas||ZIP with 6 files','audio','zip'),
+convert:X('WAV stereo 5 menit (±53 MB)||5-minute stereo WAV (≈53 MB)','MP3 128 kbps (±4,8 MB)||MP3 128 kbps (≈4.8 MB)','audio','audio'),
+extract:X('video.mp4','Suara video jadi berkas MP3||The video\'s sound as an MP3 file','video','audio'),
+speed:X('Kecepatan 1× → 1,25×||Speed 1× → 1.25×','Lagu lebih cepat (gaya nightcore)||A faster track (nightcore style)','audio','gauge'),
+volume:X('Volume 100% → 150%','Suara lebih keras; bisa disamakan dan diberi fade||Louder sound; can be normalised and faded','audio','audio'),
+fx:X('Rekaman + efek Balik||Recording + Reverse effect','Audio diputar terbalik||Audio played backwards','audio','wave'),
+record:X('Bicara ke mikrofon||Speak into the microphone','Rekaman siap diputar dan diekspor MP3||A recording ready to play and export as MP3','mic','audio'),
+tuner:X('Memetik senar E tinggi gitar||Plucking the high E string of a guitar','Nada E4, sekitar 329,6 Hz||Note E4, about 329.6 Hz','mic','gauge'),
+metro:X('120 BPM','2 ketukan per detik||2 beats per second','clock','audio'),
+tts:X('Halo dunia','Teks dibacakan dengan suara perangkat||The text is read aloud with the device voice','text','audio'),
+stt:X('Ucapan lewat mikrofon||Speech through the microphone','Teks hasil ucapan yang bisa disalin||Transcribed text you can copy','mic','text'),
+tone:X('440 Hz','Nada A4 (nada acuan penala)||Note A4 (the tuning reference pitch)','wave','audio'),
+info:X('Berkas lagu||A song file','Durasi, puncak, RMS, dan perkiraan BPM||Duration, peak, RMS and estimated BPM','audio','list')
+};
+H.start({help:HELP,ex:typeof EX==='object'?EX:null,title:'Audio Tools',icon:'music',cats,tag:()=>_('Edit audio langsung di browser. Berkas tidak diunggah ke server.','Edit audio right in your browser. Files are never uploaded.'),tools:[
  T('trim','edit','scissors',['Potong audio','Trim audio'],['Pilih bagian, fade, simpan MP3/WAV','Pick a part, fade, save MP3/WAV'],tTrim,'cut crop'),
  T('merge','edit','layers',['Gabung audio','Merge audio'],['Satukan beberapa lagu dengan crossfade','Join several tracks with crossfade'],tMerge,'join combine'),
  T('split','edit','split',['Pisah audio','Split audio'],['Potong per durasi atau di bagian senyap (ZIP)','Cut by length or at silences (ZIP)'],tSplit),
@@ -415,6 +441,7 @@ H.start({help:HELP,title:'Audio Tools',icon:'music',cats,tag:()=>_('Edit audio l
 
 /*@@ app/dev-tools */
 (function(){
+const X=H.X;
 const HP=(w,s,t)=>{const p=x=>x.split('||');return{w:p(w),s:s.map(p),t:t?p(t):null}};
 const {h,I,btn,field,inl,sel,seg,num,txt,area,box,row,stats,toast,copy,copyBtn,out,bytes,readFile,pick,drop,save,debounce,_}=H;
 const enc=new TextEncoder(),dec=new TextDecoder();
@@ -595,7 +622,23 @@ color:HP('Ubah warna antar HEX/RGB/HSL/CMYK dan cek kontras WCAG.||Convert color
 url:HP('Encode, decode, dan bedah bagian-bagian URL.||Encode, decode and inspect URL parts.',['Tempel URL atau teks.||Paste a URL or text.','Pilih encode, decode, atau uraikan.||Choose encode, decode or parse.','Salin hasil.||Copy the result.'],null),
 api:HP('Kirim permintaan HTTP dan lihat respons.||Send HTTP requests and view the response.',['Isi URL dan pilih metode.||Enter the URL and pick a method.','Isi header dan body bila perlu (boleh unggah berkas).||Add headers and a body if needed (file upload is fine).','Kirim dan baca responsnya.||Send and read the response.'],'Server tujuan harus mengizinkan CORS agar bisa dipanggil dari browser.||The target server must allow CORS to be called from a browser.')
 };
-H.start({help:HELP,title:'Dev Tools',icon:'code',cats,tag:()=>_('Alat bantu developer: semua dijalankan di browser, tidak ada data yang dikirim ke server.','Developer helpers: everything runs in your browser, nothing is sent to a server.'),tools:[
+const EX={json:X('{"a":1,"b":[2,3]}','{\n  "a": 1,\n  "b": [\n    2,\n    3\n  ]\n}','code','code'),
+format:X('function a(){return 1}','function a() {\n  return 1\n}','code','code'),
+diff:X('Asli: apel, jeruk\nBaru: apel, mangga||Original: apel, jeruk\nNew: apel, mangga','- jeruk\n+ mangga','text','list'),
+fake:X('5 baris, format JSON||5 rows, JSON format','5 objek berisi nama, email, telepon, kota (data palsu)||5 objects with name, email, phone, city (fake data)','list','file'),
+hash:X('abc','SHA-256:\nba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad','text','key'),
+jwt:X('eyJhbGciOi… (token JWT)||eyJhbGciOi… (JWT token)','Header: {"alg":"HS256","typ":"JWT"}\nPayload: {"sub":"1234567890","name":"John Doe", …}','key','code'),
+base64:X('Halo','SGFsbw==','text','lock'),
+encode:X('Halo','ROT13: Unyb\nHex: 48 61 6c 6f','text','key'),
+uuid:X('UUID v4, jumlah 5||UUID v4, count 5','5 ID acak, mis. 77259689-d079-4ea5-a8c0-236e2a285896||5 random IDs, e.g. 77259689-d079-4ea5-a8c0-236e2a285896','list','key'),
+time:X('1700000000','ISO: 2023-11-14T22:13:20.000Z\nJakarta: 15 Nov 2023, 05:13:20','clock','clock'),
+cron:X('*/15 * * * *','Berjalan tiap 15 menit (menit ke 0, 15, 30, 45)||Runs every 15 minutes (at minutes 0, 15, 30, 45)','clock','list'),
+regex:X('Pola: \\d+\nTeks: Telepon: 021-5550, 022-7788||Pattern: \\d+\nText: Telepon: 021-5550, 022-7788','4 kecocokan: 021, 5550, 022, 7788||4 matches: 021, 5550, 022, 7788','code','check'),
+color:X('#14b8a6','rgb(20, 184, 166)\nhsl(173, 80%, 40%)','palette','palette'),
+url:X('a b&c','a%20b%26c','link','link'),
+api:X('GET http://localhost:3000/api/status','Status HTTP, isi balasan, dan waktu respons||HTTP status, response body and response time','globe','code')
+};
+H.start({help:HELP,ex:typeof EX==='object'?EX:null,title:'Dev Tools',icon:'code',cats,tag:()=>_('Alat bantu developer: semua dijalankan di browser, tidak ada data yang dikirim ke server.','Developer helpers: everything runs in your browser, nothing is sent to a server.'),tools:[
  T('json','data','braces',['JSON','JSON'],['Rapikan, perkecil, validasi, ke CSV','Format, minify, validate, to CSV'],tJson,'format validate prettify'),
  T('format','data','code',['Rapikan & perkecil kode','Beautify & minify code'],['JS, CSS, HTML campuran, JSON, SQL + cek sintaks','JS, CSS, mixed HTML, JSON, SQL + syntax check'],tFormat,'javascript minify beautify js terser html css campuran'),
  T('diff','data','diff',['Bandingkan teks','Text diff'],['Lihat beda dua teks per baris','Line-by-line differences'],tDiff,'compare'),
@@ -615,6 +658,7 @@ H.start({help:HELP,title:'Dev Tools',icon:'code',cats,tag:()=>_('Alat bantu deve
 
 /*@@ app/qr-tools */
 (function(){
+const X=H.X;
 const HP=(w,s,t)=>{const p=x=>x.split('||');return{w:p(w),s:s.map(p),t:t?p(t):null}};
 const {h,I,btn,field,inl,sel,seg,num,txt,area,box,row,toast,copy,copyBtn,out,readFile,loadImg,drop,save,share,zip,dataUrlToU8,busy,debounce,_}=H;
 const N=e=>parseFloat(e.value)||0;
@@ -689,7 +733,13 @@ bulk:HP('Buat banyak QR sekaligus dan unduh sebagai ZIP.||Make many QRs at once 
 bar:HP('Buat kode batang: Code 128, EAN, UPC, Code 39, dan lainnya.||Create barcodes: Code 128, EAN, UPC, Code 39 and more.',['Pilih format.||Pick a format.','Isi angka atau teks.||Enter the number or text.','Unduh gambar.||Download the image.'],null),
 wa:HP('Buat tautan wa.me dan QR dengan pesan awal.||Make a wa.me link and QR with a prefilled message.',['Isi nomor WhatsApp.||Enter the WhatsApp number.','Tulis pesan awal (opsional).||Write a prefilled message (optional).','Salin tautan atau unduh QR.||Copy the link or download the QR.'],null)
 };
-H.start({help:HELP,title:_('QR & Kode','QR & Codes'),icon:'qr',cats,tag:()=>_('Buat dan pindai QR, kode batang, dan tautan WhatsApp tanpa internet.','Create and scan QR codes, barcodes and WhatsApp links offline.'),tools:[
+const EX={gen:X('https://contoh.id','Gambar QR yang bisa dipindai dan diunduh||A QR image you can scan and download','text','qr'),
+scan:X('Kamera atau gambar berisi QR||Camera or image with a QR code','Isi QR tampil sebagai teks atau tautan||The QR content appears as text or a link','cam','text'),
+bulk:X('3 baris teks||3 lines of text','ZIP berisi 3 gambar QR||ZIP with 3 QR images','list','zip'),
+bar:X('ABC-123 (Code 128)','Gambar kode batang, bisa diunduh PNG atau SVG||A barcode image, downloadable as PNG or SVG','text','list'),
+wa:X('0812-3456-7890\nPesan: Halo||0812-3456-7890\nMessage: Hello','https://wa.me/6281234567890?text=Halo\n+ gambar QR||https://wa.me/6281234567890?text=Hello\n+ QR image','text','link')
+};
+H.start({help:HELP,ex:typeof EX==='object'?EX:null,title:_('QR & Kode','QR & Codes'),icon:'qr',cats,tag:()=>_('Buat dan pindai QR, kode batang, dan tautan WhatsApp tanpa internet.','Create and scan QR codes, barcodes and WhatsApp links offline.'),tools:[
  T('gen','qr','qr',['Buat QR','Create QR'],['Teks, Wi-Fi, WhatsApp, kontak, lokasi','Text, Wi-Fi, WhatsApp, contact, location'],tGen,'qrcode generator wifi vcard'),
  T('scan','qr','camera',['Pindai QR','Scan QR'],['Dari kamera atau gambar','From the camera or an image'],tScan,'scanner reader'),
  T('bulk','qr','grid',['QR massal','Bulk QR'],['Banyak QR sekaligus jadi ZIP','Many QRs at once as a ZIP'],tBulk,'batch'),
@@ -699,6 +749,7 @@ H.start({help:HELP,title:_('QR & Kode','QR & Codes'),icon:'qr',cats,tag:()=>_('B
 
 /*@@ app/text-tools */
 (function(){
+const X=H.X;
 const HP=(w,s,t)=>{const p=x=>x.split('||');return{w:p(w),s:s.map(p),t:t?p(t):null}};
 const {h,I,btn,field,inl,sel,seg,num,txt,area,box,row,stats,toast,copy,copyBtn,out,save,debounce,_}=H;
 const N=e=>parseFloat(e.value)||0,nf=n=>new Intl.NumberFormat(KIT.P.lang==='id'?'id-ID':'en-US').format(n);
@@ -789,7 +840,17 @@ words:HP('Ubah angka jadi kata (terbilang, kuitansi) dan angka Romawi.||Turn num
 table:HP('Ubah tabel Excel/CSV ke Markdown, HTML, atau JSON dan sebaliknya.||Convert Excel/CSV tables to Markdown, HTML or JSON and back.',['Salin sel dari Excel lalu tempel, atau unggah berkas CSV/TSV.||Copy cells from Excel and paste, or upload a CSV/TSV file.','Pilih format keluaran.||Pick the output format.','Salin hasil.||Copy the result.'],null),
 md:HP('Tulis Markdown dengan pratinjau langsung dan ekspor HTML.||Write Markdown with a live preview and HTML export.',['Tulis, tempel, atau unggah berkas .md.||Write, paste or upload a .md file.','Pratinjau tampil langsung.||The preview updates live.','Ekspor atau salin HTML.||Export or copy the HTML.'],null)
 };
-H.start({help:HELP,title:_('Teks Tools','Text Tools'),icon:'type',cats,tag:()=>_('Alat bantu menulis: hitung, ubah huruf, rapikan, dan konversi teks.','Writing helpers: count, change case, clean up and convert text.'),tools:[
+const EX={count:X('Halo dunia indah','3 kata · 16 karakter||3 words · 16 characters','text','num'),
+type:X('Ketik kalimat yang tampil||Type the sentence shown','Kecepatan (WPM) dan akurasi (%)||Speed (WPM) and accuracy (%)','text','gauge'),
+case:X('Halo dunia, ini Contoh teks','camelCase: haloDuniaIniContohTeks\nsnake_case: halo_dunia_ini_contoh_teks','text','code'),
+lines:X('apel\njeruk\n(baris kosong)\napel\nmangga\nBanana||apel\njeruk\n(empty line)\napel\nmangga\nBanana','6 → 4 baris:\napel\nBanana\njeruk\nmangga||6 → 4 lines:\napel\nBanana\njeruk\nmangga','list','check'),
+replace:X('Halo dunia. Dunia ini indah.\nCari "dunia", ganti "bumi"||Halo dunia. Dunia ini indah.\nFind "dunia", replace with "bumi"','Halo bumi. bumi ini indah.\n2 penggantian||Halo bumi. bumi ini indah.\n2 replacements','text','check'),
+style:X('Halo Dunia 2026','𝐇𝐚𝐥𝐨 𝐃𝐮𝐧𝐢𝐚 𝟐𝟎𝟐𝟔 (Bold)','text','check'),
+words:X('1250000','Satu juta dua ratus lima puluh ribu||One million two hundred fifty thousand','num','text'),
+table:X('nama,umur,kota\nBudi,21,Jakarta','| nama | umur | kota |\n| --- | --- | --- |\n| Budi | 21 | Jakarta |','table','table'),
+md:X('# Judul\nIni **tebal**||# Title\nThis is **bold**','Judul besar, lalu teks tebal||A big heading, then bold text','text','file')
+};
+H.start({help:HELP,ex:typeof EX==='object'?EX:null,title:_('Teks Tools','Text Tools'),icon:'type',cats,tag:()=>_('Alat bantu menulis: hitung, ubah huruf, rapikan, dan konversi teks.','Writing helpers: count, change case, clean up and convert text.'),tools:[
  T('count','w','hash',['Penghitung kata','Word counter'],['Kata, karakter, waktu baca, batas medsos','Words, characters, reading time, social limits'],tCount,'word count karakter'),
  T('type','w','keyboard',['Tes mengetik','Typing test'],['Ukur kecepatan (WPM) dan akurasi','Measure speed (WPM) and accuracy'],tType,'wpm'),
  T('case','t','type',['Ubah huruf','Change case'],['UPPER, Title, camelCase, snake_case, slug','UPPER, Title, camelCase, snake_case, slug'],tCase,'huruf besar kecil'),
@@ -803,6 +864,7 @@ H.start({help:HELP,title:_('Teks Tools','Text Tools'),icon:'type',cats,tag:()=>_
 
 /*@@ app/utility-tools */
 (function(){
+const X=H.X;
 const HP=(w,s,t)=>{const p=x=>x.split('||');return{w:p(w),s:s.map(p),t:t?p(t):null}};
 const {h,I,btn,field,inl,sel,seg,num,txt,area,box,row,stats,toast,copy,copyBtn,out,bytes,tm,readFile,loadImg,drop,debounce,_}=H;
 const lang=()=>KIT.P.lang==='id'?'id-ID':'en-US';
@@ -1047,7 +1109,28 @@ date:HP('Hitung selisih tanggal, tambah/kurangi hari, umur, weton, dan tanggal H
 timer:HP('Timer hitung mundur, stopwatch, dan Pomodoro.||Countdown timer, stopwatch and Pomodoro.',['Pilih mode Timer, Stopwatch, atau Pomodoro.||Choose Timer, Stopwatch or Pomodoro.','Untuk Timer, isi menit dan detik atau pilih preset.||For Timer, set minutes and seconds or use a preset.','Tekan Mulai; Putaran mencatat waktu di stopwatch.||Press Start; Lap records times in the stopwatch.'],'Biarkan halaman terbuka agar bunyi pengingat tetap jalan.||Keep the page open so the alert sound can play.'),
 random:HP('Roda undian, angka acak, dadu, koin, dan pembagi tim.||Raffle wheel, random numbers, dice, coin and team splitter.',['Pilih Roda undian, Angka & dadu, atau Bagi tim.||Choose Wheel, Numbers & dice or Teams.','Tulis daftar nama satu per baris, atau unggah berkas teks / tempel dari papan klip.||Write one name per line, or upload a text file / paste from the clipboard.','Putar, acak, atau bagi.||Spin, draw or split.'],null)
 };
-H.start({help:HELP,title:_('Utilitas Harian','Daily Utilities'),icon:'calc',cats,tag:()=>_('Kalkulator dan alat kecil untuk kebutuhan sehari-hari. Bekerja offline.','Calculators and small tools for everyday needs. Works offline.'),tools:[
+const EX={calc:X('12×(3+4)^2','588','num','check'),
+percent:X('Harga 250.000, diskon 30% + 10%, PPN 11%||Price 250,000, discount 30% + 10%, tax 11%','Harga akhir 174.825\nDiskon efektif 37%||Final price 174,825\nEffective discount 37%','money','check'),
+unit:X('1 m','0,001 km\n39,37 inch||0.001 km\n39.37 inch','num','list'),
+currency:X('100.000 IDR','Nilai dalam USD menurut kurs terbaru atau perkiraan offline||Value in USD at the latest rate or an offline estimate','money','money'),
+loan:X('Pinjaman Rp300.000.000, bunga 9%/tahun, 120 bulan||Loan Rp300,000,000, 9%/year, 120 months','Cicilan Rp3.800.273/bulan\nTotal bunga Rp156.032.786||Payment Rp3,800,273/month\nTotal interest Rp156,032,786','money','table'),
+bill:X('Rp450.000, service 5%, pajak 10%, 4 orang||Rp450,000, service 5%, tax 10%, 4 people','Per orang Rp130.000 (dibulatkan ke 500)||Per person Rp130,000 (rounded to 500)','list','money'),
+health:X('Pria, 165 cm, 60 kg, 25 tahun, aktivitas ringan||Male, 165 cm, 60 kg, age 25, light activity','BMI 22 (Normal)\nKalori 2.078 kkal/hari||BMI 22 (Normal)\nCalories 2,078 kcal/day','user','heart'),
+pass:X('Panjang 16, huruf + angka + simbol||Length 16, letters + digits + symbols','Contoh bentuk: Xk9#mT2vLq8$Rw4z||Example shape: Xk9#mT2vLq8$Rw4z','key','lock'),
+pick:X('Gambar, ketuk satu titik||Image, tap one spot','#14b8a6\nrgb(20, 184, 166)','image','palette'),
+tally:X('Ketuk 33×, target 33||Tap 33×, target 33','33 / 33, perangkat bergetar bila didukung||33 / 33, the device vibrates if supported','num','check'),
+date:X('2 Des 2026 → 1 Jan 2027||2 Dec 2026 → 1 Jan 2027','30 hari (4,3 minggu)||30 days (4.3 weeks)','clock','check'),
+timer:X('Timer 05:00','Hitung mundur 05:00 → 00:00, lalu berbunyi||Counts down 05:00 → 00:00, then rings','clock','check'),
+zakat:X('Emas 100 g, Rp1.500.000 per gram||Gold 100 g, Rp1,500,000 per gram','Di atas nisab 85 g, zakat Rp3.750.000||Above the 85 g nisab, zakat Rp3,750,000','heart','money'),
+tax:X('Gaji Rp8.000.000, masa kerja 12 bulan||Salary Rp8,000,000, 12 months of service','THR Rp8.000.000 (1× gaji)||THR Rp8,000,000 (1× salary)','money','check'),
+gold:X('10 g, 24K, Rp1.500.000 per gram||10 g, 24K, Rp1,500,000 per gram','Nilai taksiran Rp15.000.000||Estimated value Rp15,000,000','money','check'),
+trip:X('120 km, 12 km/L, BBM Rp10.000/L||120 km, 12 km/L, fuel Rp10,000/L','10 L BBM = Rp100.000||10 L of fuel = Rp100,000','gauge','money'),
+notes:X('Tulis: Beli beras||Write: Buy rice','Tersimpan di daftar dan bisa dicari||Saved in the list and searchable','text','list'),
+compass:X('HP mendatar, menghadap utara||Phone flat, facing north','Jarum menunjuk 0° (U)||Needle points to 0° (N)','compass','check'),
+zone:X('12.00 WIB','13.00 WITA\n14.00 WIT','clock','globe'),
+random:X('Ani, Budi, Citra','Satu nama terpilih acak, mis. Budi||One name picked at random, e.g. Budi','list','dice')
+};
+H.start({help:HELP,ex:typeof EX==='object'?EX:null,title:_('Utilitas Harian','Daily Utilities'),icon:'calc',cats,tag:()=>_('Kalkulator dan alat kecil untuk kebutuhan sehari-hari. Bekerja offline.','Calculators and small tools for everyday needs. Works offline.'),tools:[
  T('calc','calc','calc',['Kalkulator ilmiah','Scientific calculator'],['Trigonometri, pangkat, log, riwayat','Trig, powers, logs, history'],tCalc),
  T('percent','calc','percent',['Persen & diskon','Percent & discount'],['Diskon bertingkat, PPN, margin','Stacked discounts, tax, margin'],tPercent,'persen diskon ppn margin'),
  T('unit','calc','ruler',['Konverter satuan','Unit converter'],['Panjang, berat, suhu, data, dan lain-lain','Length, mass, temperature, data and more'],tUnit,'satuan convert'),
