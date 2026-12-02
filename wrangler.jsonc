@@ -9,5 +9,7 @@
     // Hanya /api/* yang menjalankan Worker; semua halaman lain disajikan langsung dari assets.
     "run_worker_first": ["/api/*"]
   },
+  // Hanya situs ini yang boleh memanggil API dari browser. Rahasia API_KEY diatur di dashboard Cloudflare (bukan di sini).
+  "vars": { "ALLOWED_ORIGIN": "https://tools-web-view.shin-von-reinhaver.workers.dev" },
   "observability": { "enabled": true }
 }

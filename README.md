@@ -31,6 +31,13 @@ Pengaturan opsional, taruh di `bot/.env` sebagai `NAMA=nilai`:
 | `ALLOWED_ORIGIN` | situs yang boleh memanggil API (sebaiknya alamat situsmu) |
 | `WEB_API`, `WEB_API_KEY` | alamat API situs untuk `.tourl`, `.pendek`, `.kurs` |
 
+## Rahasia & pembatasan API situs
+Kunci di sini **bukan** API Token Cloudflare (My Profile → API Tokens); itu hanya untuk CI/`wrangler` dan tidak dibutuhkan karena deploy lewat Workers Builds. Buat sendiri kunci acak panjang (mis. `openssl rand -hex 24`), lalu:
+1. Cloudflare → Workers & Pages → `tools-web-view` → Settings → Variables and Secrets → Add → Type **Secret**, nama `API_KEY`, isi kunci tadi → Deploy.
+2. Di `bot/.env`: `WEB_API_KEY=<kunci yang sama>`.
+
+`ALLOWED_ORIGIN` sudah diisi di `wrangler.jsonc` (alamat situs, tanpa garis miring akhir). Untuk bot, isi `ALLOWED_ORIGIN` di `bot/.env` dengan alamat situs yang sama.
+
 ## Mengubah situs
 Ubah sumber di `build/` (`src.js`, `src.css`, `data.json`), bukan hasil build, lalu:
 ```

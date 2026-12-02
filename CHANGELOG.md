@@ -1,6 +1,7 @@
 # Changelog
 
 ## 2026-12-02
+- API situs: variabel `ALLOWED_ORIGIN` membatasi CORS ke alamat situs (diisi di `wrangler.jsonc`); README menjelaskan cara membuat `API_KEY`.
 - Perbaikan keamanan (Teks → Markdown): tanda kutip pada teks gambar/tautan Markdown kini di-escape sehingga tidak bisa menyuntik atribut HTML (mis. `onerror`) di pratinjau dan berkas .html hasil unduhan.
 - Perbaikan: Worker hanya menangani `/api` dan `/api/*` (sebelumnya `/apixyz` ikut dianggap API).
 

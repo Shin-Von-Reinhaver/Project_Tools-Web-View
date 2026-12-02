@@ -65,13 +65,25 @@ async function kurs(request, url) {
 
 const ROUTES = { 'GET /api': () => json({ ok: true, name: 'Shin Tools API', endpoints: ENDPOINTS }), 'POST /api/upload': upload, 'GET /api/short': short, 'GET /api/kurs': kurs };
 
+// ALLOWED_ORIGIN (variabel Worker, boleh beberapa dipisah koma, tanpa garis miring akhir): bila diisi, hanya situs itu yang boleh memanggil API dari browser. Kosong = semua (*).
+// Ini membatasi browser saja; perlindungan sebenarnya untuk /api/upload adalah rahasia API_KEY.
+function withOrigin(res, request, env) {
+  const list = String(env.ALLOWED_ORIGIN || '').split(',').map((x) => x.trim().replace(/\/+$/, '')).filter(Boolean);
+  if (!list.length || list.includes('*')) return res;
+  const o = request.headers.get('origin');
+  res.headers.delete('access-control-allow-origin');
+  if (o && list.includes(o)) res.headers.set('access-control-allow-origin', o);
+  res.headers.append('vary', 'Origin');
+  return res;
+}
+
 export default {
   async fetch(request, env = {}) {
     const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '') || '/';
     if (path !== '/api' && !path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : fail(404, 'Tidak ditemukan');
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
+    if (request.method === 'OPTIONS') return withOrigin(new Response(null, { status: 204, headers: CORS }), request, env);
     const handler = ROUTES[request.method + ' ' + path];
-    if (!handler) return fail(path === '/api' || ROUTES['GET ' + path] || ROUTES['POST ' + path] ? 405 : 404, 'Endpoint tidak ada. Lihat GET /api');
-    try { return await handler(request, url, env); } catch (e) { return fail(502, 'Layanan luar tidak merespons: ' + (e && e.name === 'TimeoutError' ? 'waktu habis' : 'gagal')); }
+    if (!handler) return withOrigin(fail(path === '/api' || ROUTES['GET ' + path] || ROUTES['POST ' + path] ? 405 : 404, 'Endpoint tidak ada. Lihat GET /api'), request, env);
+    try { return withOrigin(await handler(request, url, env), request, env); } catch (e) { return withOrigin(fail(502, 'Layanan luar tidak merespons: ' + (e && e.name === 'TimeoutError' ? 'waktu habis' : 'gagal')), request, env); }
   },
 };

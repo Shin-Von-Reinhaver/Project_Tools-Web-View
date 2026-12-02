@@ -504,6 +504,15 @@ test('worker: daftar endpoint, CORS, 404 dan 405', async () => {
   const o = await call('/api/upload', { method: 'OPTIONS' }); assert.equal(o.status, 204); assert.match(o.headers.get('access-control-allow-headers'), /authorization/);
   assert.equal((await call('/api/tidak-ada')).status, 404); assert.equal((await call('/api/upload')).status, 405); assert.equal((await call('/api', { method: 'POST' })).status, 405);
 });
+test('worker: ALLOWED_ORIGIN membatasi CORS ke situs sendiri', async () => {
+  const env = { ALLOWED_ORIGIN: 'https://situs.test/, https://lain.test' };
+  const ok = await call('/api', { headers: { origin: 'https://situs.test' } }, env);
+  assert.equal(ok.headers.get('access-control-allow-origin'), 'https://situs.test'); assert.match(ok.headers.get('vary'), /Origin/);
+  assert.equal((await call('/api', { headers: { origin: 'https://jahat.test' } }, env)).headers.get('access-control-allow-origin'), null);
+  assert.equal((await call('/api', {}, env)).headers.get('access-control-allow-origin'), null);
+  assert.equal((await call('/api/upload', { method: 'OPTIONS', headers: { origin: 'https://jahat.test' } }, env)).headers.get('access-control-allow-origin'), null);
+  assert.equal((await call('/api', { headers: { origin: 'https://apa.saja' } }, {})).headers.get('access-control-allow-origin'), '*');
+});
 test('worker: halaman selain /api diteruskan ke assets', async () => {
   const env = { ASSETS: { fetch: async (req) => new Response('statis ' + new URL(req.url).pathname) } };
   assert.equal(await (await call('/tools/pdf-tools', {}, env)).text(), 'statis /tools/pdf-tools');
