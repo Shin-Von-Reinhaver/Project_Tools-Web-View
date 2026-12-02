@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-02
+- Perbaikan keamanan (Teks → Markdown): tanda kutip pada teks gambar/tautan Markdown kini di-escape sehingga tidak bisa menyuntik atribut HTML (mis. `onerror`) di pratinjau dan berkas .html hasil unduhan.
+- Perbaikan: Worker hanya menangani `/api` dan `/api/*` (sebelumnya `/apixyz` ikut dianggap API).
+
 ## 2026-12-01
 - Ditambah: tampilan profil. Ketuk foto profil di beranda untuk melihat statistik, alat terakhir dibuka, pintasan tema dan bahasa, ekspor/impor/hapus data tersimpan, dan tautan GitHub.
 - Ditambah (Utilitas): Zakat, THR & PPh 21, Kalkulator emas, Biaya perjalanan, Catatan cepat, Kompas & waterpass, Zona waktu.

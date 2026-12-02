@@ -508,6 +508,7 @@ test('worker: halaman selain /api diteruskan ke assets', async () => {
   const env = { ASSETS: { fetch: async (req) => new Response('statis ' + new URL(req.url).pathname) } };
   assert.equal(await (await call('/tools/pdf-tools', {}, env)).text(), 'statis /tools/pdf-tools');
   assert.equal((await call('/halaman')).status, 404);
+  assert.equal(await (await call('/apixyz', {}, env)).text(), 'statis /apixyz');
 });
 test('worker: upload ke Catbox (permanen) dan Litterbox (sementara)', async () => {
   await withFetch(() => T('https://files.catbox.moe/abc.jpg\n'), async (calls) => {

@@ -68,7 +68,7 @@ const ROUTES = { 'GET /api': () => json({ ok: true, name: 'Shin Tools API', endp
 export default {
   async fetch(request, env = {}) {
     const url = new URL(request.url), path = url.pathname.replace(/\/+$/, '') || '/';
-    if (!path.startsWith('/api')) return env.ASSETS ? env.ASSETS.fetch(request) : fail(404, 'Tidak ditemukan');
+    if (path !== '/api' && !path.startsWith('/api/')) return env.ASSETS ? env.ASSETS.fetch(request) : fail(404, 'Tidak ditemukan');
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
     const handler = ROUTES[request.method + ' ' + path];
     if (!handler) return fail(path === '/api' || ROUTES['GET ' + path] || ROUTES['POST ' + path] ? 405 : 404, 'Endpoint tidak ada. Lihat GET /api');
