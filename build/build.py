@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 """Merakit halaman: python3 build/build.py  (dijalankan dari folder proyek)
- python3 build/build.py            rakit semuanya (alat dari src.js, kit ke semua halaman, katalog ke index.html, versi cache sw.js)
+ python3 build/build.py            rakit semuanya (5 alat hub dari src/js/apps, kit ke semua halaman, katalog ke index.html, versi cache sw.js)
  python3 build/build.py utility-tools   satu alat saja (juga: old, index)
  python3 build/build.py catalog    buat ulang katalog pencarian di data.json (butuh playwright)
  python3 build/build.py --check    pastikan hasil build di repo sama dengan hasil dari sumber
-Sumber: src.js (kit, hub, app/<alat>), src.css (kit, hub), vendor.js (pustaka), data.json (kamus EN, katalog)
+Sumber (semua di build/): src/js/{kit,hub}.js + src/js/apps/<alat>.js, src/css/{kit,hub}.css, vendor/*.js (pustaka pihak ketiga), data.json (kamus EN, katalog)
 """
 import re,json,os,sys,hashlib
 B=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(B)
-def parts(fn):
-    """Baca berkas gabungan: bagian-bagian dipisah baris '/*@@ nama */' (isi persis, tanpa baris pemisah)."""
-    t=open(os.path.join(B,fn),encoding='utf-8').read(); ms=list(re.finditer(r'^/\*@@ (\S+) \*/\n',t,re.M)); d={}
-    for i,m in enumerate(ms): d[m.group(1)]=t[m.end():(ms[i+1].start() if i+1<len(ms) else len(t))][:-1]
-    return d
-CSS=parts('src.css'); JS=parts('src.js'); VENDOR=parts('vendor.js')   # src.css: kit, hub | src.js: kit, hub, app/<alat> | vendor.js: pustaka pihak ketiga
+def part(rel):
+    """Baca satu berkas sumber (tanpa satu baris baru penutup, agar rakitan identik dengan format lama)."""
+    t=open(os.path.join(B,rel),encoding='utf-8',newline='').read(); return t[:-1] if t.endswith('\n') else t
+def folder(rel,ext=''):
+    return sorted(f for f in os.listdir(os.path.join(B,rel)) if f.endswith(ext) and os.path.isfile(os.path.join(B,rel,f)))
+CSS={n[:-4]:part('src/css/'+n) for n in folder('src/css','.css')}                       # kit, hub
+JS={n[:-3]:part('src/js/'+n) for n in folder('src/js','.js')}                            # kit, hub
+JS.update({'app/'+n[:-3]:part('src/js/apps/'+n) for n in folder('src/js/apps','.js')})   # app/<alat>
+VENDOR={n:part('vendor/'+n) for n in folder('vendor','.js')}                              # pustaka pihak ketiga
 DATA=json.load(open(os.path.join(B,'data.json'),encoding='utf-8'))      # i18n (kamus ID->EN), catalog (pencarian global), catalogDesc
 # name: (id_label, en_label, dark, bg,bg2,pn,ink,mut,ln,ac,ac2,on, c1..c5)
 SKINS={

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-03
+- Kode sumber dipecah: `build/src.js`, `src.css`, dan `vendor.js` kini berkas per bagian di `build/src/js`, `build/src/css`, dan `build/vendor`. Hasil build identik byte-per-byte dengan sebelumnya.
+- Aksesibilitas: tombol bantuan (?) di PDF, Gambar, dan Video Tools diperbesar ke 24 px (sebelumnya 19-22 px, di bawah batas WCAG 2.2) dan memakai cincin fokus keyboard yang sama dengan halaman lain.
+- Perbaikan: contoh cicilan di bantuan Utilitas tidak lagi terpotong di tengah kata.
+- Dokumentasi: README berbahasa Inggris (`README.en.md`) setara dengan README Indonesia, dengan tautan pergantian bahasa dan tangkapan layar ID/EN di `docs/img/`.
+
 ## 2026-12-02
 - Tombol bantuan (?) kini ada di setiap alat: dialog berisi ilustrasi contoh masukan → hasil, fungsi, dan langkah pakai. Ditambah ke 19 kartu Video Tools (sebelumnya tanpa (?)), 8 kartu aplikasi di beranda, serta dialog Audio, Dev, QR, Teks, dan Utilitas (64 alat). Contoh angka sudah dicocokkan dengan hasil alat sebenarnya.
 - Video Tools: (?) di panel alat kini membuka dialog bantuan yang sama; bantuan Rekam layar ditambahkan.

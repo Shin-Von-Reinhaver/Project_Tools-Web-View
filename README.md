@@ -1,20 +1,22 @@
 # Shin Tools
 
-Kumpulan alat web yang berjalan langsung di browser (PDF, gambar, video, audio, QR, teks, utilitas, dan developer), plus bot WhatsApp di `bot/`. Berkas yang kamu pilih tidak diunggah ke server.
+**Bahasa Indonesia** | [English](README.en.md)
+
+Kumpulan alat web yang berjalan langsung di browser: PDF, gambar, video, audio, QR, teks, utilitas, dan developer (150 alat di 8 aplikasi), plus bot WhatsApp di `bot/`. Berkas yang kamu pilih tidak diunggah ke server. Situs bisa dipasang sebagai PWA dan dipakai offline, dalam bahasa Indonesia atau Inggris.
 
 | Beranda | Daftar alat | Bantuan (?) | Contoh pakai |
 |---|---|---|---|
-| ![Beranda](docs/beranda.png) | ![Daftar alat](docs/daftar-alat.png) | ![Bantuan alat](docs/bantuan-alat.png) | ![Contoh pakai](docs/contoh-pakai.png) |
+| ![Beranda](docs/img/id/home.png) | ![Daftar alat](docs/img/id/tool-list.png) | ![Bantuan alat](docs/img/id/help-dialog.png) | ![Contoh pakai](docs/img/id/usage.png) |
 
-Gambar di atas adalah tangkapan layar asli dari aplikasi ini (tampilan mobile, tema bawaan).
+Gambar di atas adalah tangkapan layar asli dari aplikasi (tampilan mobile, tema bawaan).
 
 ## Cara pakai situs
 1. Buka beranda, pilih aplikasi (mis. **Utilitas Harian**) lalu ketuk **Buka**.
 2. Pilih alat dari kartu. Cari lewat kolom pencarian atau filter kategori.
 3. Isi data atau pilih berkas, lihat hasilnya, lalu salin atau unduh.
-4. Bingung? Ketuk tombol bulat **(?)** di kartu atau di bagian atas alat. Dialog bantuan menampilkan fungsi alat, ilustrasi contoh masukan dan hasil, serta langkah pemakaian. Bisa dibuka dengan mouse, sentuhan, atau keyboard (Tab lalu Enter), dan ditutup dengan Esc.
+4. Bingung? Ketuk tombol bulat **(?)** di kartu atau di bagian atas alat. Dialog bantuan memuat fungsi alat, ilustrasi contoh masukan dan hasil, serta langkah pemakaian. Bisa dibuka dengan mouse, sentuhan, atau keyboard (Tab lalu Enter) dan ditutup dengan Esc.
 
-Ganti tema dan bahasa (ID/EN) lewat tombol tampilan di pojok atas.
+Ganti tema dan bahasa (ID/EN) lewat tombol di pojok atas.
 
 ## Jalankan di komputer
 ```
@@ -22,17 +24,46 @@ python3 -m http.server 8080
 ```
 Buka `http://localhost:8080` (service worker butuh `http(s)`, bukan `file://`).
 
-## Mengubah situs
-Ubah sumber di `build/` (`src.js`, `src.css`, `data.json`), bukan hasil build, lalu:
+## Struktur proyek
 ```
-python3 build/build.py          # rakit ulang halaman
+index.html          beranda (kartu aplikasi, pencarian, profil)
+tools/              8 halaman aplikasi (hasil build / diedit langsung, lihat di bawah)
+assets/  sw.js  manifest.webmanifest    ikon, service worker (offline), PWA
+worker.mjs  wrangler.jsonc              API situs + konfigurasi Cloudflare
+bot/                bot WhatsApp + panel kendali (Node.js)
+build/
+  build.py          perakit halaman (python3 build/build.py)
+  src/js/           kit.js (bersama), hub.js (komponen alat), apps/<alat>.js
+  src/css/          kit.css, hub.css
+  vendor/           pustaka pihak ketiga yang disematkan
+  data.json         kamus EN dan katalog pencarian
+  test.py           tes UI/PWA/panel/a11y
+docs/img/{id,en}/   tangkapan layar README
+```
+
+## Mengembangkan
+Ubah **sumber**, bukan hasil build, lalu rakit ulang:
+```
+python3 build/build.py          # rakit ulang halaman, kit, katalog, versi cache
 python3 build/build.py --check  # harus lulus sebelum commit
 ```
-Halaman PDF, Gambar, dan Video Tools diedit langsung di `tools/` (bagian kit dirakit otomatis). Tes UI (opsional): `pip install playwright && python3 -m playwright install chromium && (cd bot && npm ci)`, lalu `python3 build/test.py`. Tes bot: `cd bot && npm test`.
-Kerja langsung di `main` dan tambah baris di `CHANGELOG.md` (judul `## YYYY-MM-DD`).
+- Lima aplikasi hub (Utilitas, Teks, Dev, QR, Audio) dirakit dari `build/src/js/hub.js`, `build/src/js/apps/<alat>.js`, dan `build/src/css/hub.css`. Jangan edit `tools/<alat>.html` untuk kelimanya.
+- `index.html` serta halaman PDF, Gambar, dan Video diedit langsung; `build.py` hanya menyuntikkan blok kit (`kit.js`, `kit.css`) ke dalamnya.
+- Perubahan kamus EN atau katalog pencarian ada di `build/data.json` (`python3 build/build.py catalog` membuat ulang katalog; butuh Playwright).
+- Setiap perubahan yang terlihat pengguna dicatat di `CHANGELOG.md` dengan judul `## YYYY-MM-DD`. Judul teratas menjadi versi yang tampil di beranda.
+- Kerja langsung di `main`.
+
+## Tes
+Pasang sekali: `pip install playwright==1.63.0 && python3 -m playwright install chromium && (cd bot && npm ci)`
+```
+python3 build/build.py --check                     # hasil build sesuai sumber
+python3 build/test.py [ui] [pwa] [panel] [a11y]    # tanpa nama = semua
+cd bot && npm test                                 # tes bot
+```
+`ui`: semua alat terbuka tanpa galat, tombol bantuan, tanpa luapan di 320 sampai 1280 px, offline. `pwa`: service worker dan pembaruan. `panel`: panel bot (tanpa menyambung ke WhatsApp). `a11y`: kontras semua tema, axe WCAG A/AA, keyboard, fokus.
 
 ## Deploy
-Situs berjalan di Cloudflare Workers dan otomatis ter-deploy dari `main` lewat Workers Builds (`npx wrangler deploy`). Folder `docs/` (gambar README) tidak ikut di-deploy.
+Situs berjalan di Cloudflare Workers dan otomatis ter-deploy dari `main` lewat Workers Builds (`npx wrangler deploy`). Folder `build/`, `bot/`, dan `docs/` tidak ikut di-deploy (`.assetsignore`).
 
 Untuk membatasi API situs (`/api/*`):
 1. Buat kunci acak panjang (mis. `openssl rand -hex 24`).
@@ -64,9 +95,8 @@ Pengaturan opsional di `bot/.env` (format `NAMA=nilai`):
 | `ALLOWED_ORIGIN` | situs yang boleh memanggil API (isi alamat situsmu) |
 | `WEB_API`, `WEB_API_KEY` | alamat API situs untuk `.tourl`, `.pendek`, `.kurs` |
 
-## Keamanan
-- Jangan commit atau tempel `bot/.env`, `bot/data/`, token, atau kunci API di chat/issue. Bila bocor: ganti `OWNER_TOKEN`, cabut token GitHub/Cloudflare, dan keluarkan perangkat bot di WhatsApp → Perangkat tertaut.
-- Laporkan kerentanan lewat GitHub: Security → Report a vulnerability.
+## Catatan
+- Jangan commit atau tempel `bot/.env`, `bot/data/`, token, atau kunci API di chat/issue. Bila bocor: ganti `OWNER_TOKEN`, cabut token GitHub/Cloudflare, dan keluarkan perangkat bot di WhatsApp → Perangkat tertaut. Laporkan kerentanan lewat GitHub: Security → Report a vulnerability.
 - WhatsApp tidak mendukung bot tidak resmi; pakai nomor cadangan.
 
 ## Lisensi
