@@ -16,10 +16,28 @@ HUB = ['utility-tools', 'text-tools', 'dev-tools', 'qr-tools', 'audio-tools']
 OLD = ['pdf-tools', 'image-tools', 'video-tools']
 AXE_PATH = os.path.join(ROOT, 'bot', 'node_modules', 'axe-core', 'axe.min.js')
 bname = sys.argv[sys.argv.index('--browser') + 1] if '--browser' in sys.argv else 'chromium'
-KNOWN = {('tools/pdf-tools.html', 'nested-interactive'), ('tools/image-tools.html', 'nested-interactive')}
 fails = []
 _spec = importlib.util.spec_from_file_location('shin_build', os.path.join(ROOT, 'build', 'build.py')); _bm = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_bm)
 SKINS = _bm.SKINS   # daftar tema dari sumber yang sama dengan build
+
+def png_bytes(w=64, h=48):
+    """PNG kecil valid (gradasi) tanpa pustaka tambahan, untuk menguji pemilih foto."""
+    import struct, zlib
+    raw = b''.join(b'\x00' + bytes(v for x in range(w) for v in ((x * 4) % 256, (y * 5) % 256, 160)) for y in range(h))
+    ch = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw)) + ch(b'IEND', b'')
+
+
+def pdf_bytes():
+    """PDF satu halaman yang valid, dibuat tanpa pustaka tambahan, untuk membuka editor PDF."""
+    objs = [b'<</Type/Catalog/Pages 2 0 R>>', b'<</Type/Pages/Kids[3 0 R]/Count 1>>',
+            b'<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>',
+            b'<</Length 44>>\nstream\nBT /F1 24 Tf 40 100 Td (Uji PDF) Tj ET\nendstream', b'<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>']
+    out, offs = b'%PDF-1.4\n', []
+    for i, o in enumerate(objs, 1): offs.append(len(out)); out += f'{i} 0 obj\n'.encode() + o + b'\nendobj\n'
+    x = len(out)
+    return out + f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n'.encode() + b''.join(f'{o:010d} 00000 n \n'.encode() for o in offs) + f'trailer<</Size {len(objs) + 1}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF'.encode()
+
 
 def check(name, ok, info=''):
     print(('PASS ' if ok else 'FAIL ') + name + ('' if ok else '  -> ' + str(info)[:240]))
@@ -102,6 +120,65 @@ def t_ui():
             if not pg.evaluate("(()=>{const d=document.querySelector('#hlp');return d.open&&!!d.querySelector('.hart')})()"): bad.append((i, 'dialog'))
             pg.keyboard.press('Escape')
         check('Beranda: tiap kartu aplikasi punya (?) dengan dialog bantuan', n == 8 and not bad, (n, bad))
+        # 2c. tombol bantuan (?) dan tombol kartu berdiri sendiri: tidak bersarang, bekerja dengan keyboard, tata letak kartu tidak menyempit
+        ctx.close(); ctx = b.new_context(viewport={'width': 390, 'height': 844}); pg = ctx.new_page(); errs = []; chooser = []
+        pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('filechooser', lambda fc: chooser.append(1))
+        NEST = "document.querySelectorAll('button .hq,[role=button] .hq,button .fv,[role=button] .fv,button button,[role=button] button,[role=button] [role=button],a .hq,a button').length"
+        help_open = "document.querySelector('#hlp').open"
+        GLYPH = "[...document.querySelectorAll('.hq')].filter(h=>h.getBoundingClientRect().width>0).filter(h=>{const r=document.createRange();r.selectNodeContents(h);const g=r.getBoundingClientRect(),b=h.getBoundingClientRect();return Math.abs((g.left+g.right)/2-(b.left+b.right)/2)>2.5}).length"
+        for app, cards in (('pdf-tools', '#home .tc'), ('image-tools', '#grid .tc'), ('video-tools', '.tc')):
+            pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc'); pg.wait_for_timeout(700)
+            check(f'{app}: (?) dan favorit tidak bersarang di dalam tombol lain', pg.evaluate(NEST) == 0, pg.evaluate(NEST))
+            geo = pg.evaluate("(s)=>[...document.querySelectorAll(s)].map(c=>{const r=c.closest('.tcw,.tc').getBoundingClientRect(),q=(c.closest('.tcw,.tc').querySelector('.hq')||c).getBoundingClientRect();return [Math.round(r.width),q.left>=r.left-1&&q.right<=r.right+1&&q.top>=r.top-1&&q.bottom<=r.bottom+1]})", cards)
+            check(f'{app}: tanda tanya berada di tengah lingkaran (?)', pg.evaluate(GLYPH) == 0, pg.evaluate(GLYPH))
+            check(f'{app}: kartu tidak menyempit dan (?) berada di dalam kartunya (390px)', geo and all(w >= 120 and ok for w, ok in geo), [g for g in geo if g[0] < 120 or not g[1]][:3])
+        # PDF Tools: tombol kartu, bintang favorit, dan (?) masing-masing bekerja dengan keyboard
+        pg.goto(B + 'tools/pdf-tools.html'); pg.wait_for_selector('.tc'); pg.wait_for_timeout(700); chooser.clear()
+        pg.locator('#home .tc[data-k="PDF ke gambar"] .tcm').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+        check('PDF Tools: tombol kartu (Enter) membuka pemilih berkas', len(chooser) == 1, chooser)
+        chooser.clear(); h0 = pg.locator('#home .tc .hq').first; h0.focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(250)
+        check('PDF Tools: (?) dengan Spasi membuka bantuan sekali, tanpa memicu kartu', pg.evaluate(help_open) and not chooser and not errs, (chooser, errs[:1]))
+        pg.keyboard.press('Escape'); chooser.clear()
+        key = pg.locator('#home .tc .fv').first.get_attribute('data-f'); fv = lambda: pg.locator(f'#home .tc .fv[data-f="{key}"]').first
+        before = fv().get_attribute('aria-pressed'); fv().focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
+        check('PDF Tools: bintang favorit (Enter) hanya mengubah favorit', before == 'false' and pg.locator(f'#home .tc .fv[data-f="{key}"]').first.get_attribute('aria-pressed') == 'true' and not chooser and not pg.evaluate(help_open), (before, chooser))
+        pg.locator(f'#home .tc .fv[data-f="{key}"]').first.click()
+        chooser.clear(); pg.locator('#home .tc .hq').nth(2).click(); pg.wait_for_timeout(200)
+        check('PDF Tools: klik (?) tidak membuka pemilih berkas', pg.evaluate(help_open) and not chooser); pg.keyboard.press('Escape')
+        # PDF Tools: bilah alat editor kertas kosong dan laci pemilih alat (dibuat setelah PDF dibuka) juga tanpa elemen bersarang
+        STRAY = "document.querySelectorAll('.pkg>.hq,#edTools>.hq,.tc>.tc').length"
+        check('PDF Tools: bilah alat editor: (?) berada di pembungkusnya, bukan terlepas', pg.evaluate("document.querySelectorAll('#edTools .edw>.edt').length>0&&document.querySelectorAll('#edTools .edw>.hq').length===document.querySelectorAll('#edTools .edw').length&&" + STRAY + "===0"))
+        pg.set_input_files('#fin', {'name': 'uji.pdf', 'mimeType': 'application/pdf', 'buffer': pdf_bytes()}); pg.wait_for_selector('#toolBtn', state='visible', timeout=10000); pg.click('#toolBtn'); pg.wait_for_timeout(400)
+        geo = pg.evaluate("[...document.querySelectorAll('#tools .pkw')].map(w=>{const a=w.getBoundingClientRect(),b=w.querySelector('button').getBoundingClientRect(),q=w.querySelector('.hq').getBoundingClientRect();return [a.width>100,Math.abs(a.width-b.width)<2,q.left>=a.left-1&&q.right<=a.right+1&&q.top>=a.top-1&&q.bottom<=a.bottom+1]})")
+        check('PDF Tools: laci pemilih alat: tiap (?) menempel di kartunya', len(geo) >= 20 and all(all(g) for g in geo) and pg.evaluate(STRAY) == 0 and pg.evaluate(NEST) == 0, [g for g in geo if not all(g)][:2])
+        pg.fill('#pkq', 'gambar'); pg.wait_for_timeout(300)
+        vis = pg.evaluate("[document.querySelectorAll('#tools .pkw>button[data-t]:not([hidden])').length,[...document.querySelectorAll('#tools .pkw>.hq')].filter(h=>h.getBoundingClientRect().width>0).length]")
+        check('PDF Tools: laci pemilih alat: tanda tanya berada di tengah lingkaran (?)', pg.evaluate(GLYPH) == 0, pg.evaluate(GLYPH))
+        check('PDF Tools: pencarian di laci menyembunyikan (?) bersama kartunya', vis[0] > 0 and vis[0] == vis[1], vis)
+        errs.clear(); pg.locator('#tools .pkw>.hq:visible').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(250)
+        check('PDF Tools: (?) di laci (Enter) membuka bantuan tanpa memilih alat', pg.evaluate(help_open) and pg.evaluate("document.querySelector('#tools').classList.contains('open')") and not errs, errs[:1]); pg.keyboard.press('Escape')
+        # Image Tools: kartu, (?) di kartu, lalu bilah alat setelah foto dibuka
+        pg.goto(B + 'tools/image-tools.html'); pg.wait_for_selector('.tc'); pg.wait_for_timeout(700); chooser.clear(); errs.clear()
+        pg.locator('#grid .tcw .tc').first.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+        check('Image Tools: tombol kartu (Enter) membuka pemilih foto', len(chooser) == 1, chooser)
+        chooser.clear(); pg.locator('#grid .tcw .hq').first.focus(); pg.keyboard.press('Space'); pg.wait_for_timeout(250)
+        check('Image Tools: (?) dengan Spasi membuka bantuan sekali, tanpa memicu kartu', pg.evaluate(help_open) and not chooser and not errs, (chooser, errs[:1])); pg.keyboard.press('Escape')
+        pg.set_input_files('#fin', {'name': 'uji.png', 'mimeType': 'image/png', 'buffer': png_bytes()}); pg.wait_for_selector('#tools .tl', state='visible', timeout=8000)
+        check('Image Tools: bilah alat editor tanpa elemen bersarang', pg.evaluate(NEST) == 0, pg.evaluate(NEST))
+        tl0 = pg.locator('#tools .tlw .hq').first; tl0.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(250); title = pg.evaluate("document.querySelector('#pnT').textContent")
+        check('Image Tools: (?) di bilah alat (Enter) membuka bantuan tanpa berganti alat', pg.evaluate(help_open) and not errs, (title, errs[:1])); pg.keyboard.press('Escape')
+        n2 = pg.locator('#tools .tlw .tl').nth(1); n2.focus(); pg.keyboard.press('Enter'); pg.wait_for_timeout(300)
+        check('Image Tools: tombol alat di bilah (Enter) tetap membuka alatnya', pg.evaluate("document.querySelector('#pnT').textContent") != title and not pg.evaluate(help_open))
+        # Beranda: Buka, Kode, Unduh, tab baru, dan (?) pada satu kartu bekerja mandiri
+        pg.goto(B + 'index.html'); pg.wait_for_timeout(900); card = pg.locator('.card').first; ov = "document.querySelector('#ov').classList.contains('on')"
+        card.locator('[data-a=help]').click(); ok_help = pg.evaluate(help_open) and not pg.evaluate(ov); pg.keyboard.press('Escape')
+        card.locator('[data-a=open]').click(); pg.wait_for_timeout(300); ok_open = pg.evaluate(ov) and pg.evaluate("document.querySelector('#mApp').classList.contains('on')") and not pg.evaluate(help_open); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        card.locator('[data-a=code]').click(); pg.wait_for_timeout(300); ok_code = pg.evaluate(ov) and pg.evaluate("document.querySelector('#mCode').classList.contains('on')"); pg.keyboard.press('Escape'); pg.wait_for_timeout(200)
+        with pg.expect_download(timeout=8000) as dl: card.locator('[data-a=dl]').click()
+        ok_dl = dl.value.suggested_filename.endswith('.html') and not pg.evaluate(ov)
+        with ctx.expect_page(timeout=8000) as np_: card.locator('a[target=_blank]').click()
+        ok_tab = np_.value.url.endswith('.html'); np_.value.close()
+        check('Beranda: (?), Buka, Kode, Unduh, dan tab baru bekerja mandiri', all([ok_help, ok_open, ok_code, ok_dl, ok_tab]), dict(help=ok_help, open=ok_open, code=ok_code, dl=ok_dl, tab=ok_tab))
         # 3. preferensi rusak / pesan asing tidak merusak beranda
         ctx = b.new_context(); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(B + 'index.html'); pg.wait_for_timeout(500)
@@ -340,8 +417,20 @@ def t_a11y():
             for path in ['index.html'] + [f'tools/{h}.html' for h in HUB] + ['tools/pdf-tools.html', 'tools/image-tools.html', 'tools/video-tools.html']:
                 pg.goto(B + path); pg.wait_for_timeout(600)
                 for v in run_axe(pg):
-                    if v['impact'] in ('serious', 'critical') and (path, v['id']) not in KNOWN: allbad.append((path, v['id'], v['n'], v['ex'][:80]))
+                    if v['impact'] in ('serious', 'critical'): allbad.append((path, v['id'], v['n'], v['ex'][:80]))
             check('axe WCAG 2 A/AA: tanpa pelanggaran serius/kritis baru', not allbad, allbad[:3]); ctx.close()
+            # 2b. keadaan dipakai (DOM dibuat setelah berkas dibuka): editor kertas kosong, laci alat PDF, dan editor foto
+            ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page(); used = []
+            def in_use(label):
+                for v in run_axe(pg):
+                    if v['impact'] in ('serious', 'critical') or v['id'] == 'nested-interactive': used.append((label, v['id'], v['n'], v['ex'][:70]))
+            pg.goto(B + 'tools/pdf-tools.html'); pg.wait_for_selector('.tc'); pg.wait_for_timeout(600)
+            pg.locator('#home .tc[data-k="Editor PDF"] .tcm').click(); pg.wait_for_timeout(600); in_use('PDF: editor kertas kosong')
+            pg.goto(B + 'tools/pdf-tools.html'); pg.wait_for_selector('.tc')
+            pg.set_input_files('#fin', {'name': 'uji.pdf', 'mimeType': 'application/pdf', 'buffer': pdf_bytes()}); pg.wait_for_selector('#toolBtn', state='visible', timeout=10000); pg.click('#toolBtn'); pg.wait_for_timeout(400); in_use('PDF: laci pemilih alat')
+            pg.goto(B + 'tools/image-tools.html'); pg.wait_for_selector('.tc')
+            pg.set_input_files('#fin', {'name': 'uji.png', 'mimeType': 'image/png', 'buffer': png_bytes()}); pg.wait_for_selector('#tools .tl', state='visible', timeout=8000); pg.wait_for_timeout(400); in_use('Gambar: editor foto')
+            check('axe pada keadaan dipakai (PDF dan Gambar): tanpa pelanggaran serius/kritis dan tanpa elemen bersarang', not used, used[:3]); ctx.close()
         # 3. keyboard + dialog bantuan + Escape + fokus kembali
         ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page()
         for app in HUB:

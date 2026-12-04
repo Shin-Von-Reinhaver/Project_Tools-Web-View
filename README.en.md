@@ -60,7 +60,9 @@ python3 build/build.py --check                     # build output matches the so
 python3 build/test.py [ui] [pwa] [panel] [a11y]    # no name = all
 cd bot && npm test                                 # bot tests
 ```
-`ui`: every tool opens without errors, help buttons, no overflow from 320 to 1280 px, offline. `pwa`: service worker and updates. `panel`: bot panel (does not connect to WhatsApp). `a11y`: contrast in every theme, axe WCAG A/AA, keyboard, focus.
+The bot tests build their own small image and video fixtures with ffmpeg in a temporary directory (removed afterwards), so no personal files are needed. Set `TEST_IMG`, `TEST_VID`, `TEST_VID_NOISY` or `TEST_VID_AUDIO` to use your own files. Without ffmpeg only the media tests are skipped (the reason is printed); without `sharp` only the `sharp`-specific test is skipped and the ffmpeg fallback is still tested.
+
+`ui`: every tool opens without errors, help buttons and keyboard, no nested interactive elements, no overflow from 320 to 1280 px, offline. `pwa`: service worker and updates. `panel`: bot panel (does not connect to WhatsApp). `a11y`: contrast in every theme, axe WCAG A/AA, keyboard, focus.
 
 ## Deploy
 The site runs on Cloudflare Workers and is deployed automatically from `main` through Workers Builds (`npx wrangler deploy`). The `build/`, `bot/` and `docs/` folders are not deployed (`.assetsignore`).
@@ -77,9 +79,10 @@ To restrict the site API (`/api/*`):
 pkg update -y && pkg upgrade -y
 pkg install -y git nodejs-lts ffmpeg tmux
 git clone https://github.com/Shin-Von-Reinhaver/Project_Tools-Web-View.git
-cd Project_Tools-Web-View/bot && npm install --no-audit --no-fund
+cd Project_Tools-Web-View/bot && npm install --omit=optional --no-audit --no-fund
 termux-wake-lock && npm start
 ```
+`git` is required (one bot dependency is fetched from GitHub). `--omit=optional` skips `sharp`: it is not available on Termux/Android, and the bot then uses ffmpeg for stickers, resize, compression and image-to-PDF automatically. No sudo, systemd or Docker is needed; all temporary files use Termux's `$TMPDIR`.
 The first time, enter the bot's WhatsApp number in the terminal, then link it in WhatsApp → Linked devices → Link with phone number. Afterwards just run `npm start`. Type `.menu` for the command list. On a PC/server you need Node.js 20+ and ffmpeg.
 
 Optional settings in `bot/.env` (format `NAME=value`):

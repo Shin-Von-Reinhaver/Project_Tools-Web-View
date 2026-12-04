@@ -1,6 +1,10 @@
 # Changelog
 
 ## 2026-12-03
+- Aksesibilitas: tombol (?) dan bintang favorit di PDF dan Gambar Tools tidak lagi bersarang di dalam tombol (`nested-interactive`): kartu beranda, laci pemilih alat dan bilah alat editor PDF, serta bilah alat editor foto. Tiap kartu punya tombol utama sendiri dan (?) berupa tombol asli di sebelahnya, jadi bisa dipakai dengan keyboard tanpa saling memicu. Pengecualian axe di tes dihapus dan axe kini juga dijalankan pada keadaan dipakai (PDF/foto dibuka).
+- Aksesibilitas (ditemukan saat memeriksa keadaan dipakai): tombol ikon Bagikan, Perkecil, dan Perbesar di penampil PDF diberi nama, kotak centang pemilih halaman diberi label, dan kontras teks deskripsi di laci alat PDF dinaikkan di atas 4,5:1.
+- Perbaikan: kartu Video Tools menyempit di layar kecil setelah (?) ditambahkan; tata letak kartu dipulihkan dan dijaga tes.
+- Tes bot: fixture gambar dan video dibuat otomatis lewat ffmpeg di direktori sementara (override `TEST_IMG`, `TEST_VID`, `TEST_VID_NOISY`, `TEST_VID_AUDIO` tetap berlaku), sehingga 7 tes media yang dulu dilewati kini berjalan. Ditambah tes jalur tanpa sharp (seperti Termux). README Termux: `npm install --omit=optional`.
 - Kode sumber dipecah: `build/src.js`, `src.css`, dan `vendor.js` kini berkas per bagian di `build/src/js`, `build/src/css`, dan `build/vendor`. Hasil build identik byte-per-byte dengan sebelumnya.
 - Aksesibilitas: tombol bantuan (?) di PDF, Gambar, dan Video Tools diperbesar ke 24 px (sebelumnya 19-22 px, di bawah batas WCAG 2.2) dan memakai cincin fokus keyboard yang sama dengan halaman lain.
 - Perbaikan: contoh cicilan di bantuan Utilitas tidak lagi terpotong di tengah kata.

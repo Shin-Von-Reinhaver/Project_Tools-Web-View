@@ -10,6 +10,38 @@ const { execFileSync, spawnSync } = require('child_process');
 const { makeLoader } = require('./bot');
 const { pathToFileURL } = require('url');
 
+/* ---------- fixture media otomatis ----------
+ * Dibuat sekali dengan ffmpeg (sumber lavfi: tanpa jaringan, tanpa berkas pribadi, hasil sama setiap kali) di direktori sementara
+ * milik OS (os.tmpdir(): di Termux = $PREFIX/tmp) dan dihapus saat proses tes selesai. Variabel TEST_IMG, TEST_VID, TEST_VID_NOISY,
+ * dan TEST_VID_AUDIO tetap berlaku sebagai override bila ingin memakai berkas sendiri. Tanpa ffmpeg, hanya tes media yang dilewati. */
+const HAS_FF = spawnSync('ffmpeg', ['-version']).status === 0 && spawnSync('ffprobe', ['-version']).status === 0;
+const FF_WHY = 'fixture media tidak tersedia: ffmpeg/ffprobe tidak terpasang atau gagal membuat fixture (pasang ffmpeg atau isi TEST_IMG/TEST_VID)';
+const FX_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'wabot-fixture-'));
+process.on('exit', () => { try { fs.rmSync(FX_DIR, { recursive: true, force: true }); } catch (_) {} });
+const ENC = HAS_FF ? String(spawnSync('ffmpeg', ['-hide_banner', '-encoders']).stdout) : '';
+const VENC = /libx264/.test(ENC) ? ['-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '35', '-pix_fmt', 'yuv420p'] : ['-c:v', 'mpeg4', '-q:v', '8', '-pix_fmt', 'yuv420p'];
+function fixture(name, env, args) {
+  if (process.env[env]) return process.env[env];
+  if (!HAS_FF) return null;
+  const f = path.join(FX_DIR, name);
+  try { execFileSync('ffmpeg', ['-y', '-v', 'error', ...args, f], { stdio: 'ignore' }); return f; } catch (_) { return null; }
+}
+const FX = {
+  IMG: fixture('foto.png', 'TEST_IMG', ['-f', 'lavfi', '-i', 'testsrc2=size=800x600', '-frames:v', '1']),
+  VID: fixture('video.mp4', 'TEST_VID', ['-f', 'lavfi', '-i', 'testsrc2=size=256x192:rate=12:duration=12', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=12', ...VENC, '-c:a', 'aac', '-b:a', '48k', '-shortest']),
+  NOISY: fixture('derau.mp4', 'TEST_VID_NOISY', ['-f', 'lavfi', '-i', 'color=c=gray:size=320x320:rate=15:duration=10,noise=alls=26:allf=t+u:all_seed=1', ...VENC]),
+};
+FX.AUD = process.env.TEST_VID_AUDIO || FX.VID;
+const SKIP = (f) => f ? false : FF_WHY;
+let HAS_SHARP = false; try { require('sharp'); HAS_SHARP = true; } catch (_) {}
+const SHARP_WHY = 'sharp tidak terpasang (dependensi opsional; bot memakai ffmpeg sebagai cadangan)';
+/* pembaca hasil tanpa sharp: WebP lewat node-webpmux, gambar biasa dan durasi lewat ffprobe */
+const webpInfo = async (buf) => { const { Image } = require('node-webpmux'); const im = new Image(); await im.load(buf);
+  const fr = im.frames || []; return { width: im.width, height: im.height, anim: !!im.hasAnim, frames: fr.length, seconds: fr.reduce((a, f) => a + (f.delay || 0), 0) / 1000 }; };
+const imgInfo = (buf) => { const f = path.join(FX_DIR, 'probe-' + process.pid + '-' + Math.random().toString(36).slice(2) + '.bin'); fs.writeFileSync(f, buf);
+  const [w, h] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0:s=x', f]).toString().trim().split('x').map(Number);
+  fs.rmSync(f, { force: true }); return { width: w, height: h }; };
+
 /* ---------- blok 1: perintah, server, media, pairing, pengingat ---------- */
 {
 const load = makeLoader();
@@ -24,7 +56,7 @@ const commands = load('commands');
 const { dispatch, _lastUse } = load('handler');
 const { create, _sessions } = load('server');
 
-const IMG = process.env.TEST_IMG, VID = process.env.TEST_VID;
+const IMG = FX.IMG, VID = FX.VID;
 function mkctx(over = {}) {
   const out = { texts: [], images: [], stickers: [], docs: [], videos: [], audios: [] };
   return Object.assign({ out, sender: '6282222222222', isOwner: false, name: 'Tester', mentioned: [],
@@ -77,26 +109,42 @@ test('perintah media tanpa media memberi petunjuk, bukan error', async () => {
     const c = mkctx({ sender: 'u' + cmd }); assert.equal(await dispatch(c, cmd), 'ok'); assert.ok(c.out.texts.length >= 1, cmd);
   }
 });
-test('stiker dari gambar: 512x512, WebP, di bawah 500 KB', { skip: !IMG }, async () => {
+test('stiker dari gambar: 512x512, WebP, di bawah 500 KB', { skip: SKIP(IMG) }, async () => {
   const buf = fs.readFileSync(IMG);
   const c = mkctx({ getMedia: async () => ({ kind: 'image', buffer: buf }) });
   assert.equal(await dispatch(c, '.sticker'), 'ok');
   const st = c.out.stickers[0]; assert.ok(st && st.length < 500 * 1024);
-  const m = await require('sharp')(st).metadata(); assert.equal(m.format, 'webp'); assert.equal(m.width, 512); assert.equal(m.height, 512);
+  const m = await webpInfo(st); assert.equal(st.slice(8, 12).toString(), 'WEBP'); assert.equal(m.width, 512); assert.equal(m.height, 512); assert.equal(m.anim, false);
   assert.ok(st.includes(Buffer.from('sticker-pack-name')), 'EXIF paket stiker harus ada');
 });
-test('stiker dari video: animasi, maks 10 detik, di bawah 500 KB', { skip: !VID }, async () => {
+test('jalur sharp: stiker, resize, dan kompres lewat sharp', { skip: SKIP(IMG) || (!HAS_SHARP && SHARP_WHY) }, async () => {
+  const buf = fs.readFileSync(IMG), sharp = require('sharp');
+  const st = await media.imageToSticker(buf); const m = await sharp(st).metadata(); assert.equal(m.format, 'webp'); assert.equal(m.width, 512); assert.equal(m.height, 512);
+  const r = await sharp(await media.resizeImage(buf, 300)).metadata(); assert.equal(Math.max(r.width, r.height), 300);
+});
+test('jalur tanpa sharp (seperti Termux): stiker, toimg, resize, kompres, dan topdf lewat ffmpeg', { skip: SKIP(IMG) }, async () => {
+  const prev = process.env.NO_SHARP; process.env.NO_SHARP = '1';
+  let m; try { m = makeLoader()('media'); } finally { if (prev === undefined) delete process.env.NO_SHARP; else process.env.NO_SHARP = prev; }
+  const buf = fs.readFileSync(IMG);
+  const st = await m.imageToSticker(buf); const w = await webpInfo(st);
+  assert.ok(st.length < 500 * 1024 && w.width === 512 && w.height === 512 && !w.anim, 'stiker tanpa sharp');
+  const png = await m.stickerToImage(st); assert.equal(png.type, 'png'); assert.deepEqual(imgInfo(png.buffer), { width: 512, height: 512 });
+  const r = imgInfo(await m.resizeImage(buf, 300)); assert.equal(Math.max(r.width, r.height), 300);
+  const k = await m.compressImage(buf, 20); assert.ok(k.length <= 20 * 1024, 'kompres ' + k.length);
+  const pdf = await m.imagesToPdf([buf]); assert.equal(pdf.slice(0, 5).toString(), '%PDF-');
+});
+test('stiker dari video: animasi, maks 10 detik, di bawah 500 KB', { skip: SKIP(VID) }, async () => {
   const buf = fs.readFileSync(VID);
   const c = mkctx({ getMedia: async () => ({ kind: 'video', buffer: buf, seconds: 12 }) });
   assert.equal(await dispatch(c, '.sticker'), 'ok');
   const st = c.out.stickers[0]; assert.ok(st && st.length <= 500 * 1024, 'ukuran ' + (st && st.length));
-  const m = await require('sharp')(st, { animated: true }).metadata();
-  assert.ok(m.pages > 10, 'harus animasi, frame=' + m.pages);
-  const total = (m.delay || []).reduce((a, b) => a + b, 0) / 1000; assert.ok(total <= 10.5, 'durasi ' + total);
+  const m = await webpInfo(st);
+  assert.ok(m.anim && m.frames > 10, 'harus animasi, frame=' + m.frames);
+  assert.ok(m.seconds <= 10.5, 'durasi ' + m.seconds);
   assert.match(c.out.texts[0], /10 detik/);
   assert.match(c.out.texts[1], /Stiker 512×512/);
 });
-test('toimg: stiker animasi jadi GIF, statis jadi PNG', { skip: !IMG }, async () => {
+test('toimg: stiker animasi jadi GIF, statis jadi PNG', { skip: SKIP(IMG) }, async () => {
   const st = await media.imageToSticker(fs.readFileSync(IMG));
   let c = mkctx({ getMedia: async () => ({ kind: 'sticker', buffer: st }) }); await dispatch(c, '.toimg'); assert.equal(c.out.images.length, 1);
   if (VID) {
@@ -105,10 +153,10 @@ test('toimg: stiker animasi jadi GIF, statis jadi PNG', { skip: !IMG }, async ()
     assert.equal(c.out.docs[0].m, 'image/gif');
   }
 });
-test('resize, kompres, topdf, antrean pdf', { skip: !IMG }, async () => {
+test('resize, kompres, topdf, antrean pdf', { skip: SKIP(IMG) }, async () => {
   const buf = fs.readFileSync(IMG), gm = async () => ({ kind: 'image', buffer: buf });
   let c = mkctx({ getMedia: gm }); await dispatch(c, '.resize 300');
-  const m = await require('sharp')(c.out.docs[0].b).metadata(); assert.equal(Math.max(m.width, m.height), 300);
+  const m = imgInfo(c.out.docs[0].b); assert.equal(Math.max(m.width, m.height), 300);
   c = mkctx({ sender: 'k', getMedia: gm }); await dispatch(c, '.kompres 20'); assert.ok(c.out.docs[0].b.length <= 20 * 1024, 'ukuran ' + c.out.docs[0].b.length);
   c = mkctx({ sender: 'p', getMedia: gm }); await dispatch(c, '.topdf'); assert.equal(c.out.docs[0].b.slice(0, 4).toString(), '%PDF');
   const u = { sender: 'q', isOwner: true, getMedia: gm };
@@ -206,22 +254,22 @@ test('pairFlow: tanya nomor lalu tampilkan kode, hanya saat belum tertaut', asyn
   assert.equal(await pairFlow({ state: { status: 'qr' }, number: '6281234567890', request: async () => 'WXYZ9876', log, wait: 5 }), true);
 });
 
-const NOISY = process.env.TEST_VID_NOISY, AUD = process.env.TEST_VID_AUDIO || VID;
-const probe = (b) => { const f = require('os').tmpdir() + '/probe-' + process.pid + '.bin'; fs.writeFileSync(f, b);
+const NOISY = FX.NOISY, AUD = FX.AUD;
+const probe = (b) => { const f = path.join(FX_DIR, 'probe-' + process.pid + '.bin'); fs.writeFileSync(f, b);
   return parseFloat(require('child_process').execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', f]).toString()); };
 
-test('stiker video: atur durasi dan resolusi sendiri', { skip: !VID }, async () => {
-  const buf = fs.readFileSync(VID), sharp = require('sharp');
+test('stiker video: atur durasi dan resolusi sendiri', { skip: SKIP(VID) }, async () => {
+  const buf = fs.readFileSync(VID);
   let c = mkctx({ getMedia: async () => ({ kind: 'video', buffer: buf, seconds: 3 }) });
   assert.equal(await dispatch(c, '.sticker 2'), 'ok');
-  let m = await sharp(c.out.stickers[0], { animated: true }).metadata();
-  assert.ok((m.delay || []).reduce((a, b) => a + b, 0) / 1000 <= 2.3, 'durasi harus ~2 dtk');
+  let m = await webpInfo(c.out.stickers[0]);
+  assert.ok(m.seconds <= 2.3, 'durasi harus ~2 dtk, dapat ' + m.seconds);
   _lastUse.clear(); c = mkctx({ getMedia: async () => ({ kind: 'video', buffer: buf, seconds: 3 }) });
   assert.equal(await dispatch(c, '.sticker 50%'), 'ok');
-  m = await sharp(c.out.stickers[0], { animated: true }).metadata();
+  m = await webpInfo(c.out.stickers[0]);
   assert.equal(m.width, 256); assert.match(c.out.texts.at(-1), /256×256/);
 });
-test('stiker video berat (derau 10 dtk): tetap di bawah 500 KB, durasi penuh terjaga', { skip: !NOISY }, async () => {
+test('stiker video berat (derau 10 dtk): tetap di bawah 500 KB, durasi penuh terjaga', { skip: SKIP(NOISY) }, async () => {
   const buf = fs.readFileSync(NOISY);
   for (const opt of [{}, { seconds: 10, scale: 1 }, { seconds: 4, scale: 0.6 }]) {
     const r = await media.videoToStickerInfo(buf, opt);
@@ -229,7 +277,7 @@ test('stiker video berat (derau 10 dtk): tetap di bawah 500 KB, durasi penuh ter
     assert.ok(r.seconds <= (opt.seconds || 10) + 0.3, JSON.stringify(opt) + ' durasi ' + r.seconds);
   }
 });
-test('tomp3, kompresvideo, potong', { skip: !AUD }, async () => {
+test('tomp3, kompresvideo, potong', { skip: SKIP(AUD) }, async () => {
   const buf = fs.readFileSync(AUD), get = async () => ({ kind: 'video', buffer: buf, seconds: 4 });
   let c = mkctx({ getMedia: get }); assert.equal(await dispatch(c, '.tomp3'), 'ok');
   const mp3 = c.out.audios[0]; assert.ok(mp3 && mp3.length > 1000 && (mp3.slice(0, 3).toString() === 'ID3' || mp3[0] === 0xff), 'harus MP3');
@@ -299,7 +347,6 @@ const commands = load('commands');
 const menu = load('menu');
 const { dispatch, _lastUse } = load('handler');
 
-const HAS_FF = spawnSync('ffmpeg', ['-version']).status === 0;
 function mkctx(over = {}) {
   const out = { texts: [], images: [], docs: [], videos: [], audios: [] };
   return Object.assign({ out, sender: '628' + Math.random().toString().slice(2, 10), isOwner: false, name: 'Tester', mentioned: [], quotedText: '',

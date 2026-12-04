@@ -60,7 +60,9 @@ python3 build/build.py --check                     # hasil build sesuai sumber
 python3 build/test.py [ui] [pwa] [panel] [a11y]    # tanpa nama = semua
 cd bot && npm test                                 # tes bot
 ```
-`ui`: semua alat terbuka tanpa galat, tombol bantuan, tanpa luapan di 320 sampai 1280 px, offline. `pwa`: service worker dan pembaruan. `panel`: panel bot (tanpa menyambung ke WhatsApp). `a11y`: kontras semua tema, axe WCAG A/AA, keyboard, fokus.
+Tes bot membuat sendiri fixture gambar dan video kecil lewat ffmpeg di direktori sementara (dihapus setelah tes), jadi tidak perlu berkas pribadi. Isi `TEST_IMG`, `TEST_VID`, `TEST_VID_NOISY`, atau `TEST_VID_AUDIO` untuk memakai berkas sendiri. Tanpa ffmpeg, hanya tes media yang dilewati (alasannya ditampilkan); tanpa `sharp`, hanya tes khusus `sharp` yang dilewati, dan jalur cadangan ffmpeg tetap diuji.
+
+`ui`: semua alat terbuka tanpa galat, tombol bantuan dan keyboard, tanpa elemen interaktif bersarang, tanpa luapan di 320 sampai 1280 px, offline. `pwa`: service worker dan pembaruan. `panel`: panel bot (tanpa menyambung ke WhatsApp). `a11y`: kontras semua tema, axe WCAG A/AA, keyboard, fokus.
 
 ## Deploy
 Situs berjalan di Cloudflare Workers dan otomatis ter-deploy dari `main` lewat Workers Builds (`npx wrangler deploy`). Folder `build/`, `bot/`, dan `docs/` tidak ikut di-deploy (`.assetsignore`).
@@ -77,9 +79,10 @@ Untuk membatasi API situs (`/api/*`):
 pkg update -y && pkg upgrade -y
 pkg install -y git nodejs-lts ffmpeg tmux
 git clone https://github.com/Shin-Von-Reinhaver/Project_Tools-Web-View.git
-cd Project_Tools-Web-View/bot && npm install --no-audit --no-fund
+cd Project_Tools-Web-View/bot && npm install --omit=optional --no-audit --no-fund
 termux-wake-lock && npm start
 ```
+`git` wajib (satu dependensi bot diambil dari GitHub). `--omit=optional` melewati `sharp`: di Termux/Android `sharp` tidak tersedia, dan bot otomatis memakai ffmpeg untuk stiker, resize, kompres, dan PDF gambar. Tanpa sudo, systemd, atau Docker; semua berkas sementara memakai `$TMPDIR` Termux.
 Pertama kali, masukkan nomor WhatsApp bot di terminal, lalu tautkan lewat WhatsApp → Perangkat tertaut → Tautkan dengan nomor telepon. Berikutnya cukup `npm start`. Daftar perintah: ketik `.menu`. Di PC/server: Node.js 20+ dan ffmpeg.
 
 Pengaturan opsional di `bot/.env` (format `NAMA=nilai`):
