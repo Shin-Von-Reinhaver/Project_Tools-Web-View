@@ -106,18 +106,18 @@ button.p>svg.i:first-child,button.on>svg.i:first-child{color:#fff!important;back
 button.p{min-height:46px}
 .hq{display:inline-grid!important;place-items:center;width:24px!important;height:24px!important;min-height:0!important;padding:0!important;font-size:12px!important;vertical-align:middle;margin-left:8px}
 /* Beranda: kartu alat 2 kolom, tidak bertabrakan */
-:has(>.tc,>.tcw):not(.tcw){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:var(--sp2)!important}
+:has(>.tc,>.tcw):not(.tcw){display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:16px!important}
 @media(min-width:560px){:has(>.tc,>.tcw):not(.tcw){grid-template-columns:repeat(auto-fill,minmax(150px,1fr))!important}}
-.tc{min-height:112px!important;padding:34px 10px 14px!important;gap:10px!important;border-radius:var(--r2)!important;justify-content:flex-start!important;box-shadow:none!important;transform:none!important}
+.tc{min-height:140px!important;padding:36px 10px 18px!important;gap:12px!important;border-radius:var(--r2)!important;justify-content:flex-start!important;box-shadow:none!important;transform:none!important}
 .tc:hover{transform:none!important}
 .tc .ch{width:44px!important;height:44px!important;margin:0!important;border-radius:13px!important;flex:none}
 .tc b{font-size:13.5px!important;line-height:1.25;overflow-wrap:anywhere}
 .tc .hq{position:absolute!important;top:8px!important;left:8px!important;right:auto!important;margin:0!important}
 .tc .fv{position:absolute!important;top:6px!important;right:6px!important;width:30px!important;height:30px!important;min-height:0!important;padding:0!important}
-.sec{margin:22px 0 12px!important;font-size:15px!important}
-.wrap{padding:16px 14px 24px!important}
+.sec{margin:30px 0 14px!important;font-size:15px!important}
+.wrap{padding:22px 18px 40px!important}
 .srch{height:48px!important;border-radius:14px!important;margin:12px 0!important}
-.hero{padding:20px 18px!important;border-radius:20px!important;gap:14px!important;margin-bottom:14px}
+.hero{padding:26px 20px!important;border-radius:20px!important;gap:18px!important;margin-bottom:18px}
 .hero h1{font-size:22px!important}
 .hero .acts,.acts{display:flex;gap:10px;flex-wrap:wrap}
 .hero .acts>button,.acts>button.big{flex:1 1 140px}
@@ -185,6 +185,21 @@ label.opt{padding:12px 14px!important;border-radius:14px!important}
 #toast{padding:12px 18px;border-radius:14px}
 @media(max-width:320px){.bopts{grid-template-columns:1fr!important}#build .bhead>button:not(#bback){font-size:11.5px!important}}
 .top>a[href$="index.html"]{width:var(--h)!important;height:var(--h)!important;border-radius:50%!important;margin-right:0!important}
+/* ===== Kelegaan: skala jarak 6/10/14/18/24/32 px ===== */
+.top{padding:10px 16px;gap:10px}
+.hero h1{margin:0 0 10px;line-height:1.2}
+.sec{gap:12px}
+.hero p{line-height:1.6}
+.hero .acts,.acts{gap:12px}
+.chips{gap:10px;padding:18px 2px 8px}
+.chip2{min-height:42px;padding:0 18px;align-items:center}
+.pnh{padding:14px 18px 6px;gap:10px}
+.pnb{padding:8px 18px 18px}
+.pnb .r{margin:10px 0}
+.note{padding:12px 14px;margin:12px 0;line-height:1.55}
+dialog{padding:24px}
+dialog h3{margin:0 0 10px}
+.tools{gap:10px;padding:10px 14px}
 </style>
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">

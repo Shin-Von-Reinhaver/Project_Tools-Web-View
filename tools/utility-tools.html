@@ -235,7 +235,50 @@ input:focus,select:focus,textarea:focus{box-shadow:0 0 0 4px color-mix(in srgb,v
 .tcw{position:relative;display:flex;min-width:0}
 .tcw>.tc{flex:1;width:100%;min-width:0}
 .hq{font-family:inherit;padding:0}
-
+/* ===== Kelegaan: skala jarak 6/10/14/18/24/32 px, target sentuh >= 44 px ===== */
+:root{--sp1:6px;--sp2:10px;--sp3:14px;--sp4:18px;--sp5:24px;--sp6:32px}
+.top{min-height:60px;padding:10px 16px;gap:12px}
+.tbar{padding:12px 16px;gap:14px}
+.scroll{padding:22px 18px calc(40px + env(safe-area-inset-bottom,0px))}
+.tag{margin:0 0 var(--sp4);padding:18px 20px;line-height:1.6}
+.srch{margin:0 0 var(--sp3);padding:0 16px;gap:12px}
+.chips{gap:10px;padding:2px 0 var(--sp3)}
+.chip{min-height:42px;padding:0 18px}
+.sec{margin:var(--sp5) 0 var(--sp3);gap:12px}
+.cards{gap:var(--sp4)}
+.tc{min-height:152px;padding:24px 14px 20px;gap:12px}
+.tc small{line-height:1.45}
+.tcw>.hq{top:10px;right:10px}
+#stage{gap:var(--sp4)}
+.box{padding:20px;gap:var(--sp4)}
+.box>h3{line-height:1.35}
+label.f{gap:8px}
+.row{gap:var(--sp3)}
+.g2,.g3{gap:var(--sp3)}
+.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.g2:has(>.stat){grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+@media(max-width:420px){.g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}}
+.stat{padding:14px 16px;gap:4px}
+.stat b{font-size:clamp(16px,4.6vw,19px);overflow-wrap:break-word}
+input[type=text],input[type=number],input[type=search],input[type=url],input[type=password],input[type=date],input[type=time],input[type=datetime-local],input[type=tel],select{padding:0 14px}
+.btn{min-height:46px;padding:0 18px}
+.btn.s{min-height:40px;padding:0 14px}
+.btn.p{min-height:50px}
+.seg{padding:5px;gap:5px}
+.seg button{min-height:42px;padding:0 16px}
+.li{padding:12px 14px;gap:12px}
+.out{padding:14px 16px}
+.res{padding:18px;gap:14px}
+.drop{padding:26px 20px;gap:10px}
+.note{line-height:1.55}
+.empty{padding:36px 16px}
+dialog#hlp{padding:24px}
+dialog#hlp h3{margin:14px 0 6px}
+dialog#hlp ol{margin:12px 0;gap:6px}
+dialog#hlp .hltip{padding:12px 14px}
+dialog#hlp .row{margin-top:18px}
+#busy .bx{padding:24px;gap:14px}
+@media(min-width:900px){.scroll{padding-top:28px}.cards{gap:20px}}
 </style>
 <style id="kit-css">
 /* ===== KIT: tombol & panel Tampilan/Bahasa (dipakai semua halaman) ===== */

@@ -4,9 +4,9 @@
 
 A collection of web tools that run right in your browser: PDF, images, video, audio, QR, text, daily utilities and developer tools (150 tools in 8 apps), plus a WhatsApp bot in `bot/`. Files you pick are not uploaded to a server. The site can be installed as a PWA and used offline, in Indonesian or English.
 
-| Home | Tool list | Help (?) | Usage example |
-|---|---|---|---|
-| ![Home](docs/img/en/home.png) | ![Tool list](docs/img/en/tool-list.png) | ![Tool help](docs/img/en/help-dialog.png) | ![Usage example](docs/img/en/usage.png) |
+| Home | Profile | Tool list | Help (?) | Usage example |
+|---|---|---|---|---|
+| ![Home](docs/img/en/home.png) | ![Profile](docs/img/en/profile.png) | ![Tool list](docs/img/en/tool-list.png) | ![Help (?)](docs/img/en/help-dialog.png) | ![Usage example](docs/img/en/usage.png) |
 
 The images above are real screenshots of the app (mobile view, default theme).
 
@@ -17,6 +17,8 @@ The images above are real screenshots of the app (mobile view, default theme).
 4. Not sure how a tool works? Tap the round **(?)** button on the card or at the top of the tool. The help dialog shows what the tool does, an illustrated example input and result, and the steps to use it. It opens with a mouse, touch or the keyboard (Tab then Enter) and closes with Esc.
 
 Switch theme and language (ID/EN) with the buttons in the top corner.
+
+**Profile:** tap the profile photo on the home page. At the bottom of the panel there is a short animation with sound (low volume) that starts only after you tap, never when the page loads. Controls: **Pause/Resume**, **Stop**, **Replay** and **Mute** (the mute choice is remembered). Closing the profile stops everything. With `prefers-reduced-motion` the animation does not start automatically (press **Play**). The video is loaded only when the profile opens and is not available offline; if it fails to load, the rest of the profile still works.
 
 ## Run on your computer
 ```
@@ -29,6 +31,7 @@ Open `http://localhost:8080` (the service worker needs `http(s)`, not `file://`)
 index.html          home page (app cards, search, profile)
 tools/              8 app pages (built / edited directly, see below)
 assets/  sw.js  manifest.webmanifest    icons, service worker (offline), PWA
+assets/profile-anim.{mp4,jpg}            profile animation (480x270 video + poster), not precached
 worker.mjs  wrangler.jsonc              site API + Cloudflare configuration
 bot/                WhatsApp bot + control panel (Node.js)
 build/
@@ -53,6 +56,15 @@ python3 build/build.py --check  # must pass before committing
 - Every user-visible change goes into `CHANGELOG.md` under a `## YYYY-MM-DD` heading. The top heading becomes the version shown on the home page.
 - Work directly on `main`.
 
+**Display conventions.** Spacing uses a 6/10/14/18/24/32 px scale: 18 px page margins, 16 to 18 px between cards, primary controls at least 44 px and secondary controls at least 40 px (touch targets). Change it in `build/src/css/hub.css` (the "Kelegaan" block at the end) for the hub apps, in each PDF/Image/Video page's `polish` block, and in the "Kelegaan" block of `index.html`. The "Tata letak" tests guard these values at 320, 360 and 1280 px.
+
+**Profile animation asset.** `assets/profile-anim.mp4` (max. 8 MB, checked by the tests) was made from a source video with:
+```
+ffmpeg -i source.mp4 -vf "scale=480:270:flags=lanczos,fps=24" -c:v libx264 -preset slow -crf 36 -pix_fmt yuv420p -profile:v main -c:a aac -b:a 48k -ac 2 -movflags +faststart assets/profile-anim.mp4
+ffmpeg -ss 5 -i source.mp4 -frames:v 1 -vf scale=480:270 -q:v 5 assets/profile-anim.jpg
+```
+The source video (hundreds of MB) is not stored in the repo. `sw.js` deliberately does not precache the video (`Range` requests and `.mp4` are skipped), which keeps the offline install light.
+
 ## Tests
 Install once: `pip install playwright==1.63.0 && python3 -m playwright install chromium && (cd bot && npm ci)`
 ```
@@ -62,7 +74,7 @@ cd bot && npm test                                 # bot tests
 ```
 The bot tests build their own small image and video fixtures with ffmpeg in a temporary directory (removed afterwards), so no personal files are needed. Set `TEST_IMG`, `TEST_VID`, `TEST_VID_NOISY` or `TEST_VID_AUDIO` to use your own files. Without ffmpeg only the media tests are skipped (the reason is printed); without `sharp` only the `sharp`-specific test is skipped and the ffmpeg fallback is still tested.
 
-`ui`: every tool opens without errors, help buttons and keyboard, no nested interactive elements, no overflow from 320 to 1280 px, offline. `pwa`: service worker and updates. `panel`: bot panel (does not connect to WhatsApp). `a11y`: contrast in every theme, axe WCAG A/AA, keyboard, focus.
+`ui`: every tool opens without errors, roomy and consistent layout (spacing, touch targets, no overlap at 320/360/1280 px), the profile panel (animation starts only after the tap, pause/resume, stop, replay, mute, keyboard, language, reduced motion, rejected audio, failed video, cleanup on close), help buttons and keyboard, no nested interactive elements, no overflow from 320 to 1280 px, offline. `pwa`: service worker and updates. `panel`: bot panel (does not connect to WhatsApp). `a11y`: contrast in every theme, axe WCAG A/AA, keyboard, focus.
 
 ## Deploy
 The site runs on Cloudflare Workers and is deployed automatically from `main` through Workers Builds (`npx wrangler deploy`). The `build/`, `bot/` and `docs/` folders are not deployed (`.assetsignore`).

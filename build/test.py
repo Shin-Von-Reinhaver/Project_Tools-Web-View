@@ -16,7 +16,9 @@ HUB = ['utility-tools', 'text-tools', 'dev-tools', 'qr-tools', 'audio-tools']
 OLD = ['pdf-tools', 'image-tools', 'video-tools']
 AXE_PATH = os.path.join(ROOT, 'bot', 'node_modules', 'axe-core', 'axe.min.js')
 bname = sys.argv[sys.argv.index('--browser') + 1] if '--browser' in sys.argv else 'chromium'
+import shutil, tempfile
 fails = []
+skips = []
 _spec = importlib.util.spec_from_file_location('shin_build', os.path.join(ROOT, 'build', 'build.py')); _bm = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_bm)
 SKINS = _bm.SKINS   # daftar tema dari sumber yang sama dengan build
 
@@ -37,6 +39,21 @@ def pdf_bytes():
     for i, o in enumerate(objs, 1): offs.append(len(out)); out += f'{i} 0 obj\n'.encode() + o + b'\nendobj\n'
     x = len(out)
     return out + f'xref\n0 {len(objs) + 1}\n0000000000 65535 f \n'.encode() + b''.join(f'{o:010d} 00000 n \n'.encode() for o in offs) + f'trailer<</Size {len(objs) + 1}/Root 1 0 R>>\nstartxref\n{x}\n%%EOF'.encode()
+
+
+def skip(name, why):
+    """Tes yang tidak bisa dijalankan di mesin ini: dilaporkan terpisah (bukan lulus, bukan gagal)."""
+    print('SKIP ' + name + '  -> ' + why); skips.append(name)
+
+
+def webm_clip():
+    """Klip WebM kecil (VP9+Opus, 3 dtk) pengganti video profil: Chromium bawaan Playwright tidak memutar H.264/AAC. None bila ffmpeg tidak ada."""
+    if not shutil.which('ffmpeg'): return None
+    with tempfile.TemporaryDirectory(prefix='sv-klip-') as d:
+        f = os.path.join(d, 'klip.webm')
+        r = subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=10:duration=3', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=3',
+                            '-c:v', 'libvpx-vp9', '-b:v', '60k', '-c:a', 'libopus', '-b:a', '24k', '-shortest', f], capture_output=True)
+        return open(f, 'rb').read() if r.returncode == 0 else None
 
 
 def check(name, ok, info=''):
@@ -179,6 +196,112 @@ def t_ui():
         with ctx.expect_page(timeout=8000) as np_: card.locator('a[target=_blank]').click()
         ok_tab = np_.value.url.endswith('.html'); np_.value.close()
         check('Beranda: (?), Buka, Kode, Unduh, dan tab baru bekerja mandiri', all([ok_help, ok_open, ok_code, ok_dl, ok_tab]), dict(help=ok_help, open=ok_open, code=ok_code, dl=ok_dl, tab=ok_tab))
+        # 2d. profil: animasi + suara di dasar panel (kontrol jeda/lanjut, berhenti, putar ulang, bisukan; reduced motion; kegagalan audio/video)
+        ctx.close(); WEBM = webm_clip()
+        PV = "(()=>{const v=document.querySelector('#pfVid');return {paused:v.paused,t:v.currentTime,muted:v.muted,vol:v.volume,src:v.getAttribute('src'),st:document.querySelector('#pfStage').dataset.state,txt:document.querySelector('#pfAnimSt').textContent,bar:document.querySelector('#pfBar').style.width,open:document.querySelector('#pf').classList.contains('on')}})()"
+        PBTN = "[...document.querySelectorAll('.pfa-ctl button')].map(b=>b.textContent.trim())"
+        def prof(lang='id', ctxargs=None, init='', fake='webm'):
+            c = b.new_context(viewport={'width': 390, 'height': 844}, **(ctxargs or {})); g = c.new_page(); er = []; rq = []
+            g.on('pageerror', lambda e: er.append(str(e))); g.on('request', lambda r: rq.append(r.url) if r.url.endswith('.mp4') else None)
+            if fake == 'webm': g.route('**/assets/profile-anim.mp4', lambda r: r.fulfill(status=200, body=WEBM, content_type='video/webm'))
+            elif fake == 'abort': g.route('**/assets/profile-anim.mp4', lambda r: r.abort())
+            g.add_init_script(f"localStorage.setItem('sv-lang','{lang}');" + init); g.goto(B + 'index.html'); g.wait_for_timeout(700); return c, g, er, rq
+        if not WEBM: skip('Profil: animasi dan suara', 'ffmpeg dengan libvpx-vp9/libopus tidak tersedia untuk membuat klip uji (Chromium bawaan Playwright tidak memutar H.264)')
+        else:
+            c, pg, errs, reqs = prof()
+            s0 = pg.evaluate(PV); check('Profil: video tidak dimuat dan tidak diputar saat halaman dibuka', s0['src'] is None and s0['paused'] and not reqs, (s0, reqs))
+            pg.click('#avatarBtn'); pg.wait_for_function("document.querySelector('#pfStage').dataset.state==='play'", timeout=6000); pg.wait_for_timeout(500); s = pg.evaluate(PV)
+            check('Profil: membuka profil (klik foto) memutar animasi dengan volume rendah', not s['paused'] and s['t'] > 0 and s['vol'] <= .5 and not s['muted'] and 'diputar' in s['txt'], s)
+            check('Profil: kontrol berlabel Indonesia (Jeda, Berhenti, Putar ulang, Bisukan)', pg.evaluate(PBTN) == ['Jeda', 'Berhenti', 'Putar ulang', 'Bisukan'] and pg.get_attribute('#pfAMute', 'aria-pressed') == 'false', pg.evaluate(PBTN))
+            h_open = pg.evaluate("[document.querySelector('#pfStage').getBoundingClientRect().height,document.querySelector('#pfBox').scrollHeight]")
+            pg.click('#pfAPlay'); pg.wait_for_timeout(250); p1 = pg.evaluate(PV); pg.wait_for_timeout(500); p2 = pg.evaluate(PV)
+            check('Profil: Jeda menghentikan video dan label menjadi Lanjut', p1['paused'] and p1['st'] == 'pause' and abs(p2['t'] - p1['t']) < .05 and pg.evaluate(PBTN)[0] == 'Lanjut', (p1, p2))
+            pg.click('#pfAPlay'); pg.wait_for_timeout(700); r1 = pg.evaluate(PV)
+            check('Profil: Lanjut meneruskan dari posisi terakhir', not r1['paused'] and r1['t'] > p2['t'] and r1['st'] == 'play' and pg.evaluate(PBTN)[0] == 'Jeda', (p2, r1))
+            pg.click('#pfARep'); pg.wait_for_timeout(250); rp = pg.evaluate(PV)
+            check('Profil: Putar ulang memulai dari awal tanpa menutup profil', not rp['paused'] and rp['t'] < r1['t'] and rp['open'], (r1['t'], rp))
+            pg.click('#pfAStop'); pg.wait_for_timeout(250); sp = pg.evaluate(PV)
+            check('Profil: Berhenti menghentikan semuanya (posisi 0, bilah kosong, label Putar)', sp['paused'] and sp['t'] == 0 and sp['st'] == 'stop' and sp['bar'] in ('0%', '0px', '') and pg.evaluate(PBTN)[0] == 'Putar', sp)
+            h_stop = pg.evaluate("[document.querySelector('#pfStage').getBoundingClientRect().height,document.querySelector('#pfBox').scrollHeight]")
+            check('Profil: tata letak panel stabil (tinggi panggung dan isi panel tidak bergeser antar keadaan)', abs(h_open[0] - h_stop[0]) < 1 and abs(h_open[1] - h_stop[1]) < 2, (h_open, h_stop))
+            pg.click('#pfAPlay'); pg.wait_for_timeout(500); ps = pg.evaluate(PV)
+            check('Profil: Putar setelah Berhenti memulai lagi', not ps['paused'] and ps['st'] == 'play', ps)
+            pg.click('#pfAMute'); pg.wait_for_timeout(150); m1 = pg.evaluate(PV)
+            check('Profil: Bisukan mematikan suara, aria-pressed benar, dan preferensi tersimpan', m1['muted'] and pg.get_attribute('#pfAMute', 'aria-pressed') == 'true' and pg.evaluate("localStorage.getItem('sv-pf-mute')") == '1' and not m1['paused'], m1)
+            pg.focus('#pfAPlay'); pg.keyboard.press('Space'); pg.wait_for_timeout(200); k1 = pg.evaluate(PV); pg.keyboard.press('Enter'); pg.wait_for_timeout(300); k2 = pg.evaluate(PV)
+            check('Profil: kontrol dioperasikan dengan keyboard (Spasi menjeda, Enter melanjutkan)', k1['paused'] and not k2['paused'], (k1, k2))
+            pg.keyboard.press('Shift+Tab'); pg.keyboard.press('Tab'); fv = pg.evaluate("(()=>{const e=document.activeElement,c=getComputedStyle(e);return [e.id,e.matches(':focus-visible'),c.outlineStyle,parseFloat(c.outlineWidth)]})()")
+            check('Profil: fokus keyboard pada kontrol terlihat', fv[0] == 'pfAPlay' and fv[1] and fv[2] != 'none' and fv[3] >= 2, fv)
+            pg.click('[data-pflang="en"]'); pg.wait_for_timeout(200)
+            check('Profil: label kontrol mengikuti bahasa Inggris', pg.evaluate(PBTN) in (['Pause', 'Stop', 'Replay', 'Mute'], ['Resume', 'Stop', 'Replay', 'Mute']) and pg.inner_text('#pfAnimT').lower() == 'profile animation', pg.evaluate(PBTN))
+            pg.keyboard.press('Escape'); pg.wait_for_timeout(250)
+            cl = pg.evaluate(PV); ns = pg.evaluate("document.querySelector('#pfVid').networkState")
+            check('Profil: menutup profil menghentikan audio/animasi dan membuang sumber video', not cl['open'] and cl['paused'] and cl['src'] is None and cl['st'] == 'idle' and cl['bar'] in ('0%', '0px', '') and ns == 0, (cl, ns))
+            pg.click('#avatarBtn'); pg.wait_for_function("document.querySelector('#pfStage').dataset.state==='play'", timeout=6000); ro = pg.evaluate(PV)
+            check('Profil: preferensi bisukan diingat saat profil dibuka lagi', ro['muted'] and pg.get_attribute('#pfAMute', 'aria-pressed') == 'true', ro)
+            pg.click('#pfAMute'); pg.wait_for_timeout(120)
+            check('Profil: Suarakan kembali menyimpan preferensi', pg.get_attribute('#pfAMute', 'aria-pressed') == 'false' and pg.evaluate("localStorage.getItem('sv-pf-mute')") == '0' and not pg.evaluate("document.querySelector('#pfVid').muted"))
+            pg.evaluate("Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(150); hv = pg.evaluate(PV)
+            check('Profil: tab disembunyikan menjeda animasi dan suara', hv['paused'] and hv['st'] == 'pause', hv)
+            check('Profil: seluruh interaksi tanpa galat JavaScript', not errs, errs[:2]); c.close()
+            # reduced motion: tidak otomatis, tetap bisa diputar manual
+            c, pg, errs, reqs = prof(ctxargs={'reduced_motion': 'reduce'}); pg.click('#avatarBtn'); pg.wait_for_timeout(500); rm = pg.evaluate(PV)
+            check('Profil: prefers-reduced-motion tidak memutar otomatis dan tidak memuat video', rm['paused'] and rm['st'] == 'rm' and not reqs and 'Gerakan dikurangi' in rm['txt'] and pg.evaluate(PBTN)[0] == 'Putar', (rm, reqs))
+            pg.click('#pfAPlay'); pg.wait_for_timeout(700)
+            check('Profil: dengan reduced motion, kontrol tetap bisa memutar secara manual', pg.evaluate(PV)['st'] == 'play' and not errs, errs[:1]); c.close()
+            # audio ditolak browser: tetap berjalan tanpa suara
+            blk = "const op=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(){if(!this.muted)return Promise.reject(new DOMException('blocked','NotAllowedError'));return op.call(this)};"
+            c, pg, errs, reqs = prof(init=blk); pg.click('#avatarBtn'); pg.wait_for_function("document.querySelector('#pfStage').dataset.state==='play'", timeout=6000); bl = pg.evaluate(PV)
+            check('Profil: audio ditolak browser, animasi tetap diputar tanpa suara dan tanpa galat', bl['muted'] and not bl['paused'] and 'memblokir' in bl['txt'] and pg.get_attribute('#pfAMute', 'aria-pressed') == 'true' and not errs, (bl, errs[:1])); c.close()
+            # API pemutar tidak tersedia
+            c, pg, errs, reqs = prof(init="HTMLMediaElement.prototype.play=undefined;HTMLVideoElement.prototype.play=undefined;"); pg.click('#avatarBtn'); pg.wait_for_timeout(400); na = pg.evaluate(PV)
+            check('Profil: tanpa API pemutar video, panel profil tetap berfungsi tanpa galat', na['st'] == 'error' and na['open'] and pg.is_disabled('#pfAPlay') and pg.locator('#pfStats > div').count() >= 3 and not errs and not reqs, (na, errs[:1])); pg.keyboard.press('Escape'); c.close()
+            # video gagal dimuat (mis. offline)
+            c, pg, errs, reqs = prof(fake='abort'); pg.click('#avatarBtn'); pg.wait_for_function("document.querySelector('#pfStage').dataset.state==='error'", timeout=6000); er_ = pg.evaluate(PV)
+            check('Profil: video gagal dimuat, ada pesan jelas, kontrol dinonaktifkan, profil tetap berfungsi', 'tidak dapat dimuat' in er_['txt'] and pg.is_disabled('#pfAStop') and pg.locator('#pfStats > div').count() >= 3 and not errs, (er_, errs[:1])); pg.keyboard.press('Escape')
+            check('Profil: setelah gagal, menutup profil membersihkan sumber', pg.evaluate(PV)['src'] is None, pg.evaluate(PV)); c.close()
+        # aset video profil: kecil, valid, dan tidak masuk pra-cache offline
+        mp4, jpg = os.path.join(ROOT, 'assets', 'profile-anim.mp4'), os.path.join(ROOT, 'assets', 'profile-anim.jpg')
+        check('Profil: aset video dan poster ada dan kecil (video <= 8 MB, poster <= 60 KB)', os.path.exists(mp4) and os.path.getsize(mp4) <= 8 * 1024 * 1024 and os.path.exists(jpg) and os.path.getsize(jpg) <= 60 * 1024, (os.path.getsize(mp4) if os.path.exists(mp4) else None))
+        if shutil.which('ffprobe') and os.path.exists(mp4):
+            pr = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_name,width,height:format=duration', '-of', 'default=nw=1', mp4], capture_output=True, text=True).stdout
+            check('Profil: video berformat H.264 + AAC, tidak lebih besar dari 480x270', 'codec_name=h264' in pr and 'codec_name=aac' in pr and 'width=480' in pr and 'height=270' in pr, pr)
+        else: skip('Profil: format video', 'ffprobe tidak tersedia')
+        swt = open(os.path.join(ROOT, 'sw.js'), encoding='utf-8').read()
+        check('Profil: video tidak ada di pra-cache service worker dan permintaan Range tidak di-cache', 'profile-anim' not in swt.split('const CORE=')[1].split(']')[0] and "headers.has('range')" in swt)
+        # 2e. tata letak lega dan konsisten: jarak, target sentuh, tanpa tumpang tindih; layar kecil (320/360) dan desktop (1280)
+        HUBS = ('utility-tools', 'text-tools', 'dev-tools', 'qr-tools', 'audio-tools'); OLDS = ('pdf-tools', 'image-tools', 'video-tools')
+        MEASURE_HUB = """(()=>{const px=(e,p)=>parseFloat(getComputedStyle(e)[p]);const s=document.querySelector('.scroll'),c=document.querySelector('.cards'),tc=document.querySelector('.tc'),ch=document.querySelector('.chip');
+          return {pad:px(s,'paddingLeft'),gap:px(c,'rowGap'),tcH:tc.getBoundingClientRect().height,chipH:ch?ch.getBoundingClientRect().height:99,ov:document.documentElement.scrollWidth-innerWidth,cols:getComputedStyle(c).gridTemplateColumns.split(' ').length}})()"""
+        MEASURE_OLD = """(()=>{const px=(e,p)=>parseFloat(getComputedStyle(e)[p]);const w=document.querySelector('#home .wrap')||document.querySelector('.wrap'),c=document.querySelector('.cards'),tc=document.querySelector('.tc'),ch=document.querySelector('.chip2');
+          return {pad:px(w,'paddingLeft'),gap:px(c,'rowGap'),tcH:(tc.closest('.tcw')||tc).getBoundingClientRect().height,chipH:ch?ch.getBoundingClientRect().height:99,ov:document.documentElement.scrollWidth-innerWidth,cols:getComputedStyle(c).gridTemplateColumns.split(' ').length}})()"""
+        for vw, vh in ((320, 640), (360, 740), (1280, 800)):
+            ctx = b.new_context(viewport={'width': vw, 'height': vh}); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); pg.add_init_script("localStorage.setItem('sv-lang','id')")
+            hub = {}; old = {}
+            for app in HUBS:
+                pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc'); pg.wait_for_timeout(300); hub[app] = pg.evaluate(MEASURE_HUB)
+            for app in OLDS:
+                pg.goto(f'{B}tools/{app}.html'); pg.wait_for_selector('.tc'); pg.wait_for_timeout(500); old[app] = pg.evaluate(MEASURE_OLD)
+            ok_hub = all(m['pad'] >= 16 and m['gap'] >= 14 and m['tcH'] >= 140 and m['chipH'] >= 40 and m['ov'] <= 0 for m in hub.values()) and len({(m['pad'], m['gap']) for m in hub.values()}) == 1
+            ok_old = all(m['pad'] >= 16 and m['gap'] >= 14 and m['tcH'] >= 125 and m['chipH'] >= 40 and m['ov'] <= 0 for m in old.values())
+            check(f'Tata letak {vw}px: halaman hub lega (padding >= 16, jarak kartu >= 14, kartu >= 140 px, chip >= 40 px) dan seragam antarhalaman', ok_hub, hub)
+            check(f'Tata letak {vw}px: halaman PDF/Gambar/Video lega dan tanpa luapan horizontal', ok_old, old)
+            if vw == 1280: check('Tata letak 1280px: kartu alat tersusun >= 3 kolom', all(m['cols'] >= 3 for m in hub.values()) and all(m['cols'] >= 3 for m in old.values()), (hub, old))
+            if vw <= 360:
+                # angka hasil tidak terpecah di tengah dan tombol/segmen memenuhi target sentuh
+                pg.goto(B + 'tools/utility-tools.html'); pg.wait_for_selector('.tc'); pg.evaluate("[...document.querySelectorAll('.tc')].find(c=>c.querySelector('b').textContent.startsWith('Cicilan')).click()"); pg.wait_for_timeout(500)
+                st = pg.evaluate("[...document.querySelectorAll('.stat b')].map(b=>[b.scrollWidth<=b.clientWidth+1,b.getClientRects().length===1&&b.getBoundingClientRect().height<b.ownerDocument.defaultView.getComputedStyle(b).fontSize.replace('px','')*1.9])")
+                tap = pg.evaluate("[...document.querySelectorAll('.seg button,.btn,input[type=text],input[type=number],select')].filter(e=>e.getBoundingClientRect().width>0).map(e=>Math.round(e.getBoundingClientRect().height))")
+                check(f'Tata letak {vw}px: angka hasil tidak terpecah dan kontrol input >= 40 px', st and all(a and b2 for a, b2 in st) and tap and min(tap) >= 40, (st, tap))
+                pg.goto(B + 'index.html'); pg.wait_for_timeout(900)
+                ib = pg.evaluate("(()=>{const h=s=>[...document.querySelectorAll(s)].filter(e=>e.getBoundingClientRect().width>0).map(e=>Math.round(e.getBoundingClientRect().height));return {acts:h('.card .acts .btn'),chips:h('.chips .btn'),pad:parseFloat(getComputedStyle(document.querySelector('.card')).paddingLeft),ov:document.documentElement.scrollWidth-innerWidth}})()")
+                check(f'Tata letak {vw}px: beranda (kartu padding >= 20, tombol kartu >= 44 px, chip >= 40 px, tanpa luapan)', ib['pad'] >= 20 and min(ib['acts']) >= 44 and min(ib['chips']) >= 40 and ib['ov'] <= 0, ib)
+                pg.click('#avatarBtn'); pg.wait_for_timeout(500)
+                pb = pg.evaluate("""(()=>{const bs=[...document.querySelectorAll('#pfBox .pfr .btn,#pfBox .pfl .btn,#pfBox .pfa-ctl .btn')].filter(e=>e.getBoundingClientRect().width>0);const r=bs.map(e=>e.getBoundingClientRect());
+                  let overlap=0;for(let i=0;i<r.length;i++)for(let j=i+1;j<r.length;j++){const a=r[i],c=r[j];if(a.left<c.right-1&&c.left<a.right-1&&a.top<c.bottom-1&&c.top<a.bottom-1)overlap++}
+                  return {minH:Math.round(Math.min(...r.map(x=>x.height))),overlap,n:bs.length,ov:document.querySelector('#pfBox').scrollWidth-document.querySelector('#pfBox').clientWidth}})()""")
+                check(f'Tata letak {vw}px: panel profil: kontrol >= 44 px, tidak bertumpuk, tanpa luapan', pb['minH'] >= 44 and pb['overlap'] == 0 and pb['n'] >= 8 and pb['ov'] <= 0, pb); pg.keyboard.press('Escape')
+            check(f'Tata letak {vw}px: tanpa galat JavaScript', not errs, errs[:2]); ctx.close()
         # 3. preferensi rusak / pesan asing tidak merusak beranda
         ctx = b.new_context(); pg = ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(B + 'index.html'); pg.wait_for_timeout(500)
@@ -376,7 +499,7 @@ def t_panel():
                 check('mixed-content: HTTPS -> bot HTTP (IP LAN) tidak crash dan tidak masuk', not pg.errs and pg.locator('#creatorBadge').count() == 0, pg.errs)
                 check('mixed-content: pengguna diberi petunjuk (https/tunnel)', ('https' in t and ('tunnel' in t or 'diblokir' in t or 'blocks' in t)), t[:260])
                 ctx.close()
-            else: print('SKIP mixed-content: tidak ada IP LAN non-loopback di mesin ini')
+            else: skip('mixed-content', 'tidak ada IP LAN non-loopback di mesin ini')
             ctx, pg = page(); pg.goto(f'https://localhost:{https_port}/index.html#bot=http://localhost:{bport}&key={KEY}'); pg.wait_for_timeout(3000)
             n_cmd = http_json(base + '/api/status')[1].get('commands'); reached = str(n_cmd) in pg.inner_text('#botSec') or pg.locator('#creatorBadge').count() > 0   # jumlah perintah dibaca dari bot, bukan angka tetap
             print('INFO  HTTPS -> http://localhost pada', bname, ':', 'tersambung (localhost dianggap tepercaya)' if reached else 'diblokir browser'); 
@@ -431,6 +554,14 @@ def t_a11y():
             pg.goto(B + 'tools/image-tools.html'); pg.wait_for_selector('.tc')
             pg.set_input_files('#fin', {'name': 'uji.png', 'mimeType': 'image/png', 'buffer': png_bytes()}); pg.wait_for_selector('#tools .tl', state='visible', timeout=8000); pg.wait_for_timeout(400); in_use('Gambar: editor foto')
             check('axe pada keadaan dipakai (PDF dan Gambar): tanpa pelanggaran serius/kritis dan tanpa elemen bersarang', not used, used[:3]); ctx.close()
+            for scheme in ('light', 'dark'):
+                clip = webm_clip(); ctx = b.new_context(viewport={'width': 390, 'height': 844}, color_scheme=scheme); pg = ctx.new_page(); used = []
+                pg.route('**/assets/profile-anim.mp4', (lambda r: r.fulfill(status=200, body=clip, content_type='video/webm')) if clip else (lambda r: r.abort()))
+                pg.add_init_script(f"localStorage.setItem('sv-theme','{scheme}')"); pg.goto(B + 'index.html'); pg.wait_for_timeout(700); pg.click('#avatarBtn'); pg.wait_for_timeout(900)
+                pg.evaluate("document.querySelector('#pfBox').scrollTop=99999"); pg.wait_for_timeout(200)
+                for v in run_axe(pg):
+                    if v['impact'] in ('serious', 'critical') or v['id'] == 'nested-interactive': used.append((v['id'], v['n'], v['ex'][:70]))
+                check(f'axe pada panel profil terbuka ({scheme}, animasi + kontrol): tanpa pelanggaran serius/kritis', not used, used[:3]); ctx.close()
         # 3. keyboard + dialog bantuan + Escape + fokus kembali
         ctx = b.new_context(viewport={'width': 420, 'height': 900}); pg = ctx.new_page()
         for app in HUB:
@@ -472,6 +603,6 @@ TESTS = {'ui': t_ui, 'pwa': t_pwa, 'panel': t_panel, 'a11y': t_a11y}
 def main():
     for n in [a for a in sys.argv[1:] if a in TESTS] or list(TESTS):
         print(f'\n=== {n} ===' ); TESTS[n]()
-    print(f'\n{len(fails)} gagal' if fails else '\nSemua tes lulus'); sys.exit(1 if fails else 0)
+    print(f'\n{len(fails)} gagal' + (f', {len(skips)} dilewati' if skips else '') if fails else ('\nSemua tes yang dijalankan lulus' + (f' ({len(skips)} dilewati)' if skips else '') if skips else '\nSemua tes lulus')); sys.exit(1 if fails else 0)
 
 if __name__ == '__main__': main()
