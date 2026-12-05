@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-05
+- Profil: suara kini mati secara default. Animasi tetap mulai (senyap) saat profil dibuka lewat ketukan, dan suara hanya menyala setelah pengguna menekan tombol "Nyalakan suara" (menjadi "Bisukan"; label ID/EN). Pilihan disimpan (`sv-pf-sound`) dan konsisten setelah panel ditutup atau halaman dimuat ulang. Pilihan bisu lama (`sv-pf-mute`) tidak dipakai lagi. Animasi tetap berfungsi bila suara mati, audio ditolak browser, atau API audio tidak ada; video tidak diputar berulang dan tidak ada audio otomatis saat halaman dimuat.
+- Dokumentasi: status hak distribusi aset animasi profil (video, musik, ilustrasi) dicatat sebagai belum terverifikasi di README (ID/EN); aset tidak diubah dan tidak tercakup lisensi MIT.
+
 ## 2026-12-04
 - Tampilan lebih lega dan konsisten (skala jarak 6/10/14/18/24/32 px): margin halaman 18 px, jarak kartu 16 sampai 18 px, kartu alat lebih tinggi, jarak antarbagian dan chip lebih longgar, kontrol utama minimal 44 px, bilah alat editor foto/video tidak lagi menempel, dialog dan panel dengan padding 24 px. Angka hasil (mis. cicilan) tidak lagi terpecah di tengah dan statistik menumpuk di layar sempit. "Impor pengaturan" di profil rata kiri seperti tombol lain. Tes "Tata letak" menjaga nilai ini di 320, 360, dan 1280 px.
 - Profil: animasi dan suara di dasar panel profil (video lokal 480x270 H.264/AAC, 6 MB dari sumber 238 MB, di `assets/profile-anim.mp4`). Dimuat hanya saat profil dibuka lewat ketukan, diputar sekali, volume rendah. Kontrol berlabel ID/EN: Jeda/Lanjut, Berhenti, Putar ulang, Bisukan (disimpan). Menutup profil menghentikan dan membuang sumber video. Menghormati `prefers-reduced-motion`; bila audio ditolak, API tidak ada, atau video gagal dimuat, profil tetap berfungsi. `sw.js` melewati permintaan `Range` dan `.mp4` (tidak dipra-cache).

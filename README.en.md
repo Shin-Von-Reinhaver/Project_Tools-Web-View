@@ -18,7 +18,7 @@ The images above are real screenshots of the app (mobile view, default theme).
 
 Switch theme and language (ID/EN) with the buttons in the top corner.
 
-**Profile:** tap the profile photo on the home page. At the bottom of the panel there is a short animation with sound (low volume) that starts only after you tap, never when the page loads. Controls: **Pause/Resume**, **Stop**, **Replay** and **Mute** (the mute choice is remembered). Closing the profile stops everything. With `prefers-reduced-motion` the animation does not start automatically (press **Play**). The video is loaded only when the profile opens and is not available offline; if it fails to load, the rest of the profile still works.
+**Profile:** tap the profile photo on the home page. At the bottom of the panel there is an animation that starts after you tap the photo, never when the page loads. **Sound is off by default**: press **Turn sound on** if you want to hear it (low volume; the button then becomes **Mute**, and your choice is remembered after the panel is closed or the page is reloaded). Other controls: **Pause/Resume**, **Stop** and **Replay**. Closing the profile stops everything. With `prefers-reduced-motion` the animation does not start automatically (press **Play**). The video is loaded only when the profile opens and is not available offline; if it fails to load, the rest of the profile still works.
 
 ## Run on your computer
 ```
@@ -115,4 +115,6 @@ Optional settings in `bot/.env` (format `NAME=value`):
 - WhatsApp does not support unofficial bots; use a spare number.
 
 ## License
-MIT (`LICENSE`) applies only to code written for this project. Rights to `assets/` remain with their owners. Third-party libraries (JsBarcode, Terser, jsQR, qrcode-generator, js-beautify, pdf.js, pdf-lib, etc.) keep their own licenses; `lamejs` is LGPL-3.0.
+MIT (`LICENSE`) applies only to code written for this project. Rights to `assets/` remain with their owners.
+
+**Status of the profile animation asset (`assets/profile-anim.mp4` and `.jpg`): distribution rights are not verified.** The video contains music and artwork; the creators and rights holders of both are not known, and there is no source, attribution or license information in the repo or in the file metadata. This asset is **not** covered by the MIT license and must not be treated as free to reuse. For now it is kept as it is; the repository owner needs to confirm the distribution rights (or replace it with an asset of their own) before the site is used more widely. Replacing it only means overwriting those two files (see "Profile animation asset"). Third-party libraries (JsBarcode, Terser, jsQR, qrcode-generator, js-beautify, pdf.js, pdf-lib, etc.) keep their own licenses; `lamejs` is LGPL-3.0.

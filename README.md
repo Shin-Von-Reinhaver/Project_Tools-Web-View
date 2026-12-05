@@ -18,7 +18,7 @@ Gambar di atas adalah tangkapan layar asli dari aplikasi (tampilan mobile, tema 
 
 Ganti tema dan bahasa (ID/EN) lewat tombol di pojok atas.
 
-**Profil:** ketuk foto profil di beranda. Di bagian bawah panel ada animasi singkat dengan suara (volume rendah) yang hanya mulai setelah kamu mengetuk, tidak saat halaman dimuat. Kontrolnya: **Jeda/Lanjut**, **Berhenti**, **Putar ulang**, dan **Bisukan** (pilihan bisu diingat). Menutup profil menghentikan semuanya. Dengan `prefers-reduced-motion`, animasi tidak diputar otomatis (tekan **Putar**). Video dimuat hanya saat profil dibuka dan tidak tersedia offline; bila gagal dimuat, sisa profil tetap berfungsi.
+**Profil:** ketuk foto profil di beranda. Di bagian bawah panel ada animasi yang mulai setelah kamu mengetuk foto, tidak saat halaman dimuat. **Suara mati secara default**: tekan **Nyalakan suara** bila ingin mendengarnya (volume rendah; tombolnya berubah menjadi **Bisukan**, dan pilihanmu diingat setelah panel ditutup atau halaman dimuat ulang). Kontrol lain: **Jeda/Lanjut**, **Berhenti**, **Putar ulang**. Menutup profil menghentikan semuanya. Dengan `prefers-reduced-motion`, animasi tidak diputar otomatis (tekan **Putar**). Video dimuat hanya saat profil dibuka dan tidak tersedia offline; bila gagal dimuat, sisa profil tetap berfungsi.
 
 ## Jalankan di komputer
 ```
@@ -115,4 +115,6 @@ Pengaturan opsional di `bot/.env` (format `NAMA=nilai`):
 - WhatsApp tidak mendukung bot tidak resmi; pakai nomor cadangan.
 
 ## Lisensi
-MIT (`LICENSE`) hanya untuk kode buatan proyek ini. `assets/` hak ciptanya tetap pada pemiliknya. Pustaka pihak ketiga (JsBarcode, Terser, jsQR, qrcode-generator, js-beautify, pdf.js, pdf-lib, dll.) memakai lisensi masing-masing; `lamejs` berlisensi LGPL-3.0.
+MIT (`LICENSE`) hanya untuk kode buatan proyek ini. `assets/` hak ciptanya tetap pada pemiliknya.
+
+**Status aset animasi profil (`assets/profile-anim.mp4` dan `.jpg`): hak distribusinya belum terverifikasi.** Video ini memuat musik dan ilustrasi; pencipta dan pemegang hak cipta keduanya belum diketahui, dan tidak ada keterangan sumber, atribusi, atau lisensi di repo maupun di metadata berkas. Aset ini **tidak** tercakup lisensi MIT dan jangan dianggap bebas dipakai ulang. Untuk sementara aset dipertahankan apa adanya; pemilik repo perlu memastikan hak distribusinya (atau menggantinya dengan aset sendiri) sebelum situs dipakai lebih luas. Penggantinya cukup menimpa kedua berkas itu (lihat "Aset animasi profil"). Pustaka pihak ketiga (JsBarcode, Terser, jsQR, qrcode-generator, js-beautify, pdf.js, pdf-lib, dll.) memakai lisensi masing-masing; `lamejs` berlisensi LGPL-3.0.
